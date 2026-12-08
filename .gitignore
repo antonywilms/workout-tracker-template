@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+.codex-tmp/
+
+# bytecode dos scripts de revisão em scripts/codex/
+__pycache__/

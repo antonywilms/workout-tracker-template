@@ -1,0 +1,17 @@
+{
+  "name": "workout-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "App de acompanhamento de treino, peso, cardio e dieta. Um unico index.html, sem dependencias.",
+  "scripts": {
+    "test": "TZ=America/Sao_Paulo node --test tests/*.test.mjs",
+    "test:watch": "TZ=America/Sao_Paulo node --test --watch tests/*.test.mjs",
+    "check": "node --check /dev/stdin < /dev/null || true",
+    "mutacao": "python3 scripts/codex/mutation_check.py"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

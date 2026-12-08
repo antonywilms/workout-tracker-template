@@ -1,0 +1,32 @@
+{
+  "_doc": "Settings for the Codex review scripts (ADR-0002). How-to: docs/codex/README.md.",
+  "base_branch": "main",
+  "work_dir": ".codex-tmp",
+  "plan_file": ".codex-tmp/plano.md",
+  "review_prompt": "docs/codex/review-prompt.md",
+  "plan_prompt": "docs/codex/plan-prompt.md",
+  "no_plan_text": "NO PLAN SAVED: the requirements and architecture gates are N/A.",
+  "no_focus_text": "none (general pass only)",
+  "never_send": [
+    ".env",
+    ".env.*",
+    "*.env",
+    "*.pem",
+    "*.key",
+    "*.sqlite3",
+    "media/",
+    "staticfiles/",
+    "htmlcov/",
+    "node_modules/",
+    ".venv/"
+  ],
+  "max_untracked_kb": 200,
+  "mutation_copy": [],
+  "test_runner": [
+    "env",
+    "TZ=America/Sao_Paulo",
+    "node",
+    "--test"
+  ],
+  "test_report": "exit-code"
+}

@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#C2410C">
+<title>Treino</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+--bg:#FAFAF9;--card:#FFF;--ink:#1F2937;--muted:#6B7280;--faint:#9CA3AF;
+--accent:#C2410C;--accent-bg:#FFF7ED;--line:#E5E7EB;--ok:#15803D;--ok-bg:#ECFDF5;
+--input:#FFFBEB;--shadow:0 1px 3px rgba(0,0,0,.06);
+/* Vidro. `--vidro` é o preenchimento translúcido dos cards, `--chrome` o das
+   superfícies fixas (header, navbar, diálogo), que são as únicas com desfoque
+   de verdade. As três manchas é que dão o que desfocar: sem elas, painel
+   translúcido sobre cor chapada vira cinza e o efeito some. */
+--vidro:rgba(255,255,255,.72);--vidro-borda:rgba(255,255,255,.95);
+--vidro-sombra:0 6px 20px rgba(17,24,39,.09);
+--chrome:rgba(250,250,249,.72);--chrome-borda:rgba(17,24,39,.09);
+--campo:rgba(255,253,245,.82);--campo-borda:rgba(17,24,39,.12);
+--blob1:rgba(194,65,12,.20);--blob2:rgba(99,102,241,.16);--blob3:rgba(13,148,136,.15);
+--vazio:rgba(17,24,39,.055);
+}
+@media(prefers-color-scheme:dark){:root{
+--bg:#18181B;--card:#27272A;--ink:#E4E4E7;--muted:#A1A1AA;--faint:#71717A;
+--accent:#FB923C;--accent-bg:#3B2213;--line:#3F3F46;--ok:#4ADE80;--ok-bg:#14301F;
+--input:#332A1A;--shadow:0 1px 3px rgba(0,0,0,.3);
+--vidro:rgba(255,255,255,.07);--vidro-borda:rgba(255,255,255,.14);
+--vidro-sombra:0 6px 20px rgba(0,0,0,.32);
+--chrome:rgba(18,18,24,.62);--chrome-borda:rgba(255,255,255,.12);
+--campo:rgba(255,255,255,.1);--campo-borda:rgba(255,255,255,.17);
+--blob1:rgba(255,138,61,.48);--blob2:rgba(99,102,241,.42);--blob3:rgba(20,184,166,.32);
+--vazio:rgba(255,255,255,.055);
+}}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+/* Coluna flex da altura do container: header e navbar são itens de fluxo e o
+   miolo rola. Com position:fixed a navbar escapava para fora da tela quando
+   a barra do navegador recolhia no iOS.
+   A altura é 100%, NÃO 100dvh. O app roda dentro de um iframe no Claude, e
+   100% segue exatamente a caixa que o hospedeiro deu. Com dvh o corpo inchava:
+   quando a barra do Claude recolhia, o dvh dentro do iframe passava a reportar
+   mais que a fatia visível, a navbar ia para o fundo desse corpo crescido e a
+   página hospedeira ganhava rolagem — levando o cabeçalho junto. Em aba
+   própria 100% seria a viewport grande do iOS; lá embaixo o JS troca por dvh.
+   O overflow:hidden precisa estar no html também, senão sobra uma faixa de
+   documento rolável por fora do body. */
+html{height:100%;overflow:hidden}
+body{height:100%;display:flex;flex-direction:column;
+overflow:hidden;overscroll-behavior:none}
+/* As manchas que dão o que desfocar. Ficam atrás de tudo, presas à viewport,
+   e nunca recebem toque. `filter: blur` na origem é o que torna barato o
+   vidro dos cards: o que atravessa um card já chega suave, então eles não
+   precisam de backdrop-filter próprio. */
+.fundo{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.fundo i{position:absolute;display:block;border-radius:50%;filter:blur(46px)}
+.fundo i:nth-child(1){top:-140px;left:-100px;width:360px;height:360px;
+background:radial-gradient(circle,var(--blob1) 0%,transparent 70%)}
+.fundo i:nth-child(2){top:34%;right:-150px;width:340px;height:340px;
+background:radial-gradient(circle,var(--blob2) 0%,transparent 70%)}
+.fundo i:nth-child(3){bottom:-120px;left:-80px;width:320px;height:320px;
+background:radial-gradient(circle,var(--blob3) 0%,transparent 70%)}
+header,main,nav{position:relative;z-index:1}
+
+header{flex:0 0 auto;z-index:20;background:var(--chrome);color:var(--ink);
+backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);
+border-bottom:1px solid var(--chrome-borda);
+padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;
+align-items:center;justify-content:space-between;gap:10px}
+header .t{font-size:17px;font-weight:650;letter-spacing:-.2px}
+header .s{font-size:12px;color:var(--muted)}
+header button{background:var(--vidro);color:var(--ink);border:1px solid var(--vidro-borda);
+border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600}
+/* min-height:0 é o que faz a coluna funcionar. Item flex nasce com
+   min-height:auto, então o main NÃO consegue ficar menor que o próprio
+   conteúdo: em vez de se limitar ao espaço sobrando e rolar por dentro, ele
+   cresce até a altura do conteúdo e empurra a navbar para fora do body. Só
+   aparece em tela de conteúdo alto (Treino, Peso) — nas curtas o conteúdo
+   cabe e nada se desloca. Sem esta linha, header e navbar sobem junto com a
+   rolagem. */
+main{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+overscroll-behavior:contain;
+padding:14px 14px 24px;max-width:620px;width:100%;margin:0 auto}
+nav{flex:0 0 auto;z-index:20;background:var(--chrome);
+backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);
+border-top:1px solid var(--chrome-borda);display:flex;
+padding:4px 0 max(14px,env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--muted);font-size:10.5px;
+padding:10px 1px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-weight:500}
+/* Ícones da navbar: SVG de contorno, mesmo traço do ícone de salvo. Emoji
+   vem chapado e colorido, e cada sistema desenha o seu — não dá para manter
+   o conjunto coerente. `currentColor` herda a cor do botão, então a aba
+   ativa acende junto com o rótulo, sem regra extra. */
+nav button .ic{line-height:0;display:block}
+nav button .ic svg{width:23px;height:23px;display:block;margin:0 auto}
+.ref{border-left:3px solid var(--line)}
+.ref.ok{border-left-color:var(--ok);background:linear-gradient(90deg,var(--ok-bg) 0%,var(--card) 60%)}
+.ref.dif{border-left-color:var(--accent);background:linear-gradient(90deg,var(--accent-bg) 0%,var(--card) 60%)}
+.ref.pulei{opacity:.55}
+.hora{font-size:13px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.st{display:flex;gap:6px;margin-top:10px}
+.st button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:9px;
+padding:10px 4px;font-size:12.5px;font-weight:600;color:var(--muted);font-family:inherit}
+.st button[aria-pressed="true"]{color:#fff;border-color:transparent}
+.st button.v[aria-pressed="true"]{background:var(--ok)}
+.st button.a[aria-pressed="true"]{background:var(--accent)}
+.st button.c[aria-pressed="true"]{background:var(--faint)}
+.xitem{display:flex;align-items:center;justify-content:space-between;gap:8px;
+padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.xitem button{background:none;border:0;color:var(--faint);font-size:18px;padding:0 4px;font-family:inherit}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:7px;color:var(--muted);
+font-size:13px;font-family:inherit;padding:6px 9px;margin-left:4px;line-height:1}
+.sub{font-size:12px;font-weight:700;color:var(--accent);margin:12px 0 2px 34px;
+letter-spacing:.2px;display:flex;align-items:center;gap:6px}
+.sub::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+.sub.b2{color:var(--muted)}
+.sub.b2::before{background:var(--muted)}
+.hrow{font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums;line-height:1.5}
+.hl{font-size:11.5px;font-weight:700;color:var(--accent);margin-top:8px}
+.hl.b2{color:var(--muted)}
+.bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:7px}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:4px;transition:width .3s}
+.ringbox{display:flex;align-items:center;gap:16px}
+.pb{margin-top:11px}
+.pb:first-child{margin-top:0}
+.pb-h{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px}
+.pb-h .n{font-weight:600}
+.pb-h .v{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.wk{display:flex;align-items:center;gap:9px;padding:7px 0}
+.wk .lb{width:26px;font-size:11.5px;font-weight:700;color:var(--muted);flex:0 0 auto}
+.wk .tk{flex:1;height:16px;border-radius:8px;background:var(--vidro);
+border:1px solid var(--vidro-borda);overflow:hidden;display:flex}
+.wk .tk i{display:block;height:100%}
+.wk .mn{width:54px;text-align:right;font-size:11.5px;font-weight:600;flex:0 0 auto;
+font-variant-numeric:tabular-nums}
+.wk.now .lb{color:var(--accent)}
+.lg{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-top:9px;flex-wrap:wrap}
+.lg span{display:flex;align-items:center;gap:5px}
+.lg i{width:9px;height:9px;border-radius:3px;display:block}
+input.nota{text-align:left;padding:10px 11px;margin-top:9px;font-size:16px;font-weight:400}
+.notah{font-size:12.5px;color:var(--accent);margin-top:8px;padding:7px 10px;
+background:var(--accent-bg);border-radius:7px;line-height:1.4}
+.selsem{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:19px 0 8px}
+.selsem button{background:var(--card);border:1px solid var(--line);border-radius:9px;
+color:var(--ink);font-size:17px;font-weight:700;width:38px;height:34px;font-family:inherit;flex:0 0 auto}
+.selsem button:disabled{opacity:.3}
+.selsem .t{flex:1;text-align:center;font-size:14.5px;font-weight:600;color:var(--accent);line-height:1.25}
+.selsem .t .p{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.tira{display:flex;gap:5px}
+.tira .d{flex:1;min-width:0}
+.tira .dn{font-size:10px;color:var(--muted);font-weight:700;text-align:center;margin-bottom:4px}
+.tira .d.hj .dn{color:var(--accent)}
+/* `--vazio`, não `--vidro`: a célula sem registro ficava quase da cor do card
+   e o dia some dentro da tira. A célula PREENCHIDA recebe a cor inline, então
+   este fundo é só o do dia vazio. */
+.tira .bx{width:100%;height:46px;border-radius:14px;border:1px solid var(--vidro-borda);
+background:var(--vazio);color:var(--muted);font-family:inherit;font-size:14px;font-weight:700;
+display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px}
+.tira .bx.on{border-color:transparent;color:#fff}
+.tira .bx.hj{box-shadow:0 0 0 2px var(--accent)}
+.tira .bx .s{font-size:9px;font-weight:600;opacity:.9;letter-spacing:.5px}
+.tira .bx .vz{opacity:.3;font-weight:400}
+.tira .bx small{font-size:11px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.fld label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.fld input{text-align:left;padding:11px}
+.fld .un{font-size:10.5px;color:var(--faint);font-weight:400}
+nav button[aria-current="true"]{color:var(--accent)}
+.card{background:var(--vidro);border:1px solid var(--vidro-borda);border-radius:20px;
+padding:14px;margin-bottom:12px;box-shadow:var(--vidro-sombra)}
+/* Benchmark: o card inteiro ganha o tom do acento. A barra lateral de antes
+   não sobrevive ao vidro — lia como defeito de renderização, não como marca. */
+.card.bm{background:var(--accent-bg);border-color:var(--accent)}
+h2{font-size:15px;font-weight:600;margin:18px 0 8px;color:var(--accent)}
+h2:first-child{margin-top:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ex-h{display:flex;gap:10px;align-items:flex-start;margin-bottom:4px}
+.num{width:24px;height:24px;border-radius:7px;background:var(--line);color:var(--muted);
+font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.card.bm .num{background:var(--accent);color:#fff}
+.ex-n{font-weight:600;font-size:15px;line-height:1.3}
+.meta{font-size:12px;color:var(--muted);margin:2px 0 0 34px}
+.alvo{font-size:12px;color:var(--accent);font-weight:600;margin:3px 0 0 34px}
+.ult{font-size:11px;color:var(--faint);margin:4px 0 0 34px}
+.sets{margin-top:10px;display:flex;flex-direction:column;gap:7px}
+.set{display:flex;align-items:center;gap:7px}
+.set .lb{width:26px;font-size:12px;color:var(--muted);font-weight:600;flex:0 0 auto}
+input[type=text],input[type=number]{font-size:16px;font-weight:600;text-align:center;
+background:var(--campo);border:1px solid var(--campo-borda);border-radius:13px;
+padding:11px 4px;color:var(--ink);width:100%;min-width:0;font-family:inherit}
+/* Placeholder com o valor da sessão anterior. Precisa ser nitidamente mais
+   legível que um placeholder comum — é informação, não dica — e ainda assim
+   distinguível de um valor de verdade: daí o itálico e o peso menor. */
+input.prev::placeholder{color:var(--muted);opacity:1;font-style:italic;font-weight:500}
+.ult .usar{margin-left:8px;background:var(--accent-bg);color:var(--accent);
+border:1px solid var(--accent);border-radius:9px;padding:3px 9px;
+font-size:11.5px;font-weight:700;font-family:inherit;vertical-align:middle}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+select{font-size:16px;font-weight:600;background:var(--campo);
+border:1px solid var(--campo-borda);border-radius:13px;padding:11px 34px 11px 11px;
+color:var(--ink);width:100%;font-family:inherit;appearance:none;-webkit-appearance:none}
+select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+/* A seta é desenhada com borda, não com data-URI de SVG: o teste de
+   auto-contenção recusa qualquer URL no arquivo, e o xmlns conta como uma. */
+.sel{position:relative}
+.sel::after{content:"";position:absolute;right:14px;top:50%;width:7px;height:7px;
+border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+transform:translateY(-70%) rotate(45deg);pointer-events:none}
+/* A faixa de gráficos rola na horizontal sozinha: com muitas medições os
+   pontos não cabem na largura do celular, e espremê-los achataria a linha
+   justamente onde a tendência tem que aparecer. */
+.graf{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
+overscroll-behavior-x:contain;margin:0 -4px}
+.graf svg{display:block}
+.grafh{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.grafh .n{font-weight:600;font-size:13.5px}
+.grafh .d{margin-left:auto;font-size:12.5px;font-weight:700}
+.set .x{font-size:13px;color:var(--faint);flex:0 0 auto}
+.set .u{font-size:12px;color:var(--muted);flex:0 0 auto;width:20px}
+.set .f1{flex:1 1 42%}
+.set .f2{flex:1 1 58%}
+.rir{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;
+border-top:1px dashed var(--line)}
+.rir label{font-size:12.5px;color:var(--muted);flex:1}
+.rir input{width:62px;flex:0 0 auto}
+.btn{display:block;width:100%;background:var(--accent);color:#fff;border:0;border-radius:11px;
+padding:15px;font-size:16px;font-weight:600;font-family:inherit;margin-top:4px}
+.btn{border-radius:15px}
+.btn.sec{background:var(--vidro);color:var(--ink);border:1px solid var(--vidro-borda);
+backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.btn.sm{padding:11px;font-size:14px}
+.btn:disabled{opacity:.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 12px;
+text-align:left;font-family:inherit;color:var(--ink);box-shadow:var(--shadow)}
+.pick.hoje{border:2px solid var(--accent);background:var(--accent-bg)}
+.pick .l{font-size:19px;font-weight:700;color:var(--accent)}
+.pick .d{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.pick .f{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.35}
+.pick .ok{font-size:11px;color:var(--ok);font-weight:600;margin-top:5px}
+.big{font-size:34px;font-weight:700;letter-spacing:-1px}
+.big input{font-size:34px;font-weight:700;padding:14px;letter-spacing:-1px}
+.stat{text-align:center;padding:4px 0}
+.stat .v{font-size:22px;font-weight:700}
+.stat .k{font-size:11px;color:var(--muted);margin-top:1px}
+/* Unidade colada no número: menor e apagada, para o olho ler o valor primeiro
+   e a unidade só quando precisar. */
+.stat .un2{font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
+/* No cabeçalho da tabela a unidade vai embaixo do nome: repetir "kg" em 24
+   linhas e 3 colunas enche a tabela de ruído e estoura a largura no celular. */
+.un3{display:block;font-size:9.5px;font-weight:500;color:var(--faint);letter-spacing:.02em}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;
+padding:10px 15px;font-size:14px;font-weight:600;color:var(--ink);font-family:inherit}
+.chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;color:var(--muted);font-weight:600;padding:5px 4px;
+border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.3px}
+td{padding:8px 4px;border-bottom:1px solid var(--line)}
+td.r,th.r{text-align:right}
+/* Coluna de número centralizada. Na tabela da balança o cabeçalho tem a
+   unidade numa segunda linha, e com tudo à direita o número e a unidade
+   ficavam desencontrados do nome da coluna. */
+td.c,th.c{text-align:center}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;
+background:var(--accent);color:#fff;vertical-align:1px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.5;margin:8px 0 0}
+.banner{background:var(--accent-bg);border:1px solid var(--accent);border-radius:16px;
+padding:11px 13px;font-size:12.5px;color:var(--ink);margin-bottom:12px;line-height:1.45}
+.timer{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));
+z-index:25;background:var(--ink);color:var(--bg);border-radius:12px;padding:13px 16px;
+display:none;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.timer.on{display:flex}
+.timer .tv{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.timer button{background:rgba(255,255,255,.18);color:inherit;border:0;border-radius:8px;
+padding:8px 13px;font-size:13px;font-weight:600;font-family:inherit}
+.rest{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
+font-size:12px;padding:7px 11px;font-family:inherit;margin-top:9px;font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(98px + env(safe-area-inset-bottom));
+background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-size:14px;
+font-weight:600;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+/* Diálogo próprio. O confirm() nativo é bloqueado no iframe com sandbox sem
+   allow-modals: devolve false sem avisar e todo "apagar" virava no-op. */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);
+display:flex;align-items:center;justify-content:center;padding:24px}
+.modal[hidden]{display:none}
+.modal .cx{background:var(--chrome);border:1px solid var(--vidro-borda);
+backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);
+border-radius:22px;padding:20px;max-width:340px;width:100%;
+box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.modal p{margin:0 0 18px;font-size:15px;line-height:1.45}
+.modal input{width:100%;margin-bottom:11px;padding:12px;border-radius:9px;
+border:1px solid var(--campo-borda);background:var(--campo);color:var(--ink);
+font-size:16px;font-family:inherit}
+.modal .bs{display:flex;gap:10px}
+.modal button{flex:1;border:0;border-radius:9px;padding:13px 10px;font-size:15px;
+font-weight:600;font-family:inherit;background:var(--accent);color:#fff}
+.modal button.sec{background:none;border:1px solid var(--line);color:var(--ink)}
+/* Nuvem de "este exercício está salvo". Só contorno, sem preenchimento, e
+   translúcida: é confirmação periférica, não informação para ler. SVG e não
+   emoji porque o ☁ do sistema vem chapado e colorido, sem como deixar só o
+   traço. `currentColor` herda de --ink, então acompanha claro e escuro —
+   preto fixo sumiria no tema escuro. */
+.nv{flex:0 0 auto;opacity:0;transition:opacity .3s;line-height:0;color:var(--ink)}
+.nv svg{width:17px;height:17px;display:block}
+.nv.on{opacity:.4}
+.autoEstado{text-align:center;font-size:12px;color:var(--muted);margin:2px 0 10px;min-height:16px}
+.sp{height:8px}
+</style>
+</head>
+<body>
+<div class="fundo" aria-hidden="true"><i></i><i></i><i></i></div>
+<header>
+  <div><div class="t" id="hT">Treino</div><div class="s" id="hS"></div></div>
+  <button id="hB" style="display:none">Voltar</button>
+</header>
+<main id="view"></main>
+<div class="timer" id="tm"><span class="tv" id="tmV">0:00</span><button id="tmX">Parar</button></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal" hidden></div>
+<nav>
+  <button data-tab="treino" aria-current="true"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5M6.5 12h11"/></svg></span>Treino</button>
+  <button data-tab="peso"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5zM9 10.5a3 3 0 0 1 6 0M12 10.5V8"/></svg></span>Peso</button>
+  <button data-tab="cardio"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 19.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM18.5 19.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5.5 16l3.2-7h5.6l4.2 7M8.7 9l3.3 7M7.6 9h2.2M13.8 6.8h2.4M15 6.8V9"/></svg></span>Cardio</button>
+  <button data-tab="dieta"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3v4.5M7.5 3v4.5M9.5 3v4.5M5.5 7.5a2 2 0 0 0 4 0M7.5 7.5V21M15.5 21v-7c2.7-.4 3.7-2.7 3.4-5.5C18.6 5.7 17.4 3.8 15.5 3v11"/></svg></span>Dieta</button>
+  <button data-tab="dados"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17M7.5 20.5V13M12 20.5V6.5M16.5 20.5v-4.5"/></svg></span>Dados</button>
+</nav>
+<script>
+"use strict";
+/* Nome do ciclo, mostrado no cabeçalho de todas as abas. A quantidade de
+   semanas vem de METAS_SEM.length — não repita o número aqui. */
+/* ---------- plano de exemplo do template ----------
+   Tudo abaixo é para ser trocado. Os nomes de exercício e as refeições são
+   genéricos de propósito: servem de forma para o Claude de quem adaptar
+   preencher, e mantêm a suíte verde enquanto nada foi trocado ainda.
+   Leia COMECE-AQUI.md antes de mexer: alguns testes esperam números daqui. */
+const CICLO={nome:"Ciclo 1"};
+const INICIO="2026-11-30";
+const TREINOS={
+A:{dia:"Segunda",foco:"Peito + Ombro anterior + Tríceps",ex:[
+ {n:"Supino reto com barra",s:4,r:"6-8",d:150,bm:1,alvo:"8x40 por lado"},
+ {n:"Supino inclinado na barra ou smith",s:3,r:"8-10",d:120},
+ {n:"Crucifixo máquina ou crossover",s:3,r:"12-15",d:75},
+ {n:"Desenvolvimento halteres sentado",s:3,r:"8-10",d:120,bm:1,alvo:"10x18"},
+ {n:"Elevação lateral halteres",s:3,r:"12-15",d:60,obs:"sem impulso"},
+ {n:"Bi-set: tríceps corda + testa",s:3,r:"10-12",d:90,bi:["Tríceps polia corda","Tríceps testa halteres"]}]},
+B:{dia:"Terça",foco:"Costas + Bíceps + Deltoide posterior",ex:[
+ {n:"Barra fixa",s:4,r:"6-10",d:150,bm:1,alvo:"8 reps"},
+ {n:"Remada curvada com barra",s:3,r:"8-10",d:120,bm:1,alvo:"10x30 por lado"},
+ {n:"Remada baixa pegada neutra",s:3,r:"10-12",d:90},
+ {n:"Pulldown braço reto",s:3,r:"12-15",d:60},
+ {n:"Crucifixo inverso ou face pull",s:3,r:"15-20",d:60},
+ {n:"Bi-set: rosca W + rosca martelo",s:3,r:"8-12",d:90,bi:["Rosca direta barra W","Rosca martelo"]}]},
+C:{dia:"Quarta",foco:"Pernas + Panturrilha + Abdômen",ex:[
+ {n:"Agachamento livre",s:4,r:"6-8",d:180,bm:1,alvo:"8x30 por lado"},
+ {n:"Leg press 45 graus",s:3,r:"10-12",d:120,bm:1,alvo:"10x100 por lado"},
+ {n:"Cadeira extensora",s:3,r:"12-15",d:60},
+ {n:"Mesa flexora ou stiff",s:3,r:"10-12",d:90},
+ {n:"Panturrilha em pé",s:4,r:"12-15",d:45},
+ {n:"Abdominal na polia ajoelhado",s:3,r:"10-12",d:45}]},
+D:{dia:"Quinta",foco:"Ombro + Braços + Abdômen",ex:[
+ {n:"Desenvolvimento militar",s:3,r:"8-10",d:120,bm:1,alvo:"10x16 por lado"},
+ {n:"Elevação lateral halteres",s:4,r:"12-15",d:60,bm:1,alvo:"15x10"},
+ {n:"Elevação lateral polia unilateral",s:3,r:"15-20",d:45},
+ {n:"Face pull",s:3,r:"15-20",d:45},
+ {n:"Bi-set: rosca scott + paralelas",s:3,r:"10-12",d:90,bi:["Rosca scott ou inclinada","Tríceps paralelas"]},
+ {n:"Prancha frontal",s:3,r:"45-60 s",d:45}]}};
+/* Peso alvo de cada semana, em kg. São 10 aqui, mas podem ser quantas você
+   quiser: o app usa METAS_SEM.length como o tamanho do ciclo. */
+const METAS_SEM=[85.0,84.4,83.9,83.9,84.0,83.5,83.0,82.5,82.0,81.5];
+const REGIME=["Déficit","Déficit","Déficit","Manutenção","Manutenção","Déficit","Déficit","Déficit","Déficit","Déficit"];
+const DIETA={
+ janela:"11:30 às 20:00",
+ protocolo:"jejum 16/8",
+ kcal:{"Déficit":2000,"Manutenção":2400},
+ manutRot:"Semanas de festa ou viagem",
+ ref:[
+  {h:"11:30",n:"Pré-treino",i:"30 g whey · 40 g aveia em flocos · 1 banana prata · 5 g creatina",k:365,p:31},
+  {h:"13:00",n:"Almoço · pós-treino",i:"120 g frango ou patinho · 180 g arroz cozido · vegetais à vontade · 1 c.sopa azeite",k:585,p:43},
+  {h:"16:30",n:"Lanche",i:"30 g whey · 3 ovos inteiros · 1 fatia de queijo · 1 fruta",k:490,p:48},
+  {h:"19:30",n:"Jantar",i:"180 g carne magra · 150 g arroz ou batata · vegetais · 1 c.chá azeite",k:560,p:59}],
+ /* Opção 2, emparelhada de propósito: as duas refeições trocam JUNTAS.
+    Quando o almoço é menor, a proteína que falta vai para o lanche; quando é
+    a porção cheia, o lanche encolhe. Separar isso em "alternativa por
+    refeição" deixaria pegar as duas versões grandes ao mesmo tempo, e um
+    teste exige que as duas opções fiquem a 25 kcal e 5 g uma da outra. */
+ opcao2:{rot:"Opção 2 · porção cheia",
+   /* Rótulos dos dois chips no dia, e o motivo da troca emparelhada. Tudo
+      texto: quem adaptar o app troca aqui, não na view. */
+   chip1:"Porção menor · 120 g",chip2:"Porção cheia · 200 g",
+   porque:"a porção cheia no almoço já entrega a proteína que o whey das 16:30 cobria",
+   fds:true,
+   quando:"Nos dias em que dá para comer a porção cheia no almoço",
+   troca:[{h:"13:00",i:"200 g frango ou patinho · 180 g arroz cozido · vegetais à vontade · 1 c.sopa azeite",k:720,p:68},
+          {h:"16:30",i:"3 ovos inteiros · 1 fatia de queijo · 1 fruta",k:370,p:24}]},
+ manut:["Lanche: + 20 g de castanha-de-caju","Almoço: arroz de 180 g para 250 g",
+        "Jantar: arroz de 150 g para 220 g","+ 1 fruta em qualquer refeição"],
+ /* Texto livre: aceita <b> porque é conteúdo do plano, escrito por quem
+    adapta o app, não vem do banco nem do usuário em tempo de uso. */
+ notasEquiv:["Batata inglesa é a melhor no corte: 420 g no prato pelo mesmo carboidrato de 180 g de arroz.",
+   "<b>Arroz + feijão:</b> 100 g de feijão é cerca de 1 concha média. Sai em ~240 kcal, um pouco acima do arroz puro, mas acrescenta ~5 g de proteína e bastante fibra — boa troca no corte, principalmente no almoço."],
+ equiv:[["Arroz branco cozido","180 g"],["Arroz + feijão","130 g + 100 g"],["Macarrão cozido","215 g"],
+        ["Batata inglesa cozida","420 g"],["Batata doce cozida","270 g"],["Mandioca cozida","165 g"]],
+ extras:[["Chopp ou lata",150],["Taça de vinho",125],["Caipirinha",250],["Fatia de bolo",300],
+         ["2 brigadeiros",160],["Bola de sorvete",140],["Porção de farofa",400],
+         ["100 g picanha extra",270],["Pão de alho",200],["Maionese de batata",200]],
+ regras:["Proteína primeiro em qualquer evento: 250 g de carne antes de qualquer outra coisa.",
+         "Escolha um: bebida ou sobremesa. Não os dois no mesmo evento.",
+         "Não economize antes de um evento. Chegar com fome garante o estouro.",
+         "No dia seguinte, volte ao plano. Não corte para compensar."]};
+
+const BIO_CAMPOS=[
+ {k:"peso",r:"Peso",u:"kg",min:40,max:200,d:1},
+ {k:"gordura",r:"Massa gorda",u:"kg",min:2,max:80,d:1},
+ {k:"bf",r:"Taxa de gordura",u:"%",min:3,max:60,d:1},
+ {k:"proteica",r:"Massa proteica",u:"kg",min:5,max:30,d:1},
+ {k:"agua",r:"Água corporal",u:"kg",min:20,max:90,d:1},
+ /* 12 kg, não 40: o painel "Equilíbrio muscular" fica ao lado do de gordura
+    segmentar e traz um tronco em kg três a cinco vezes maior (massa muscular).
+    Com a faixa larga, os 29 kg de músculo de 07/12 entraram como gordura. */
+ {k:"tronco",r:"Gordura do tronco",u:"kg",min:0.5,max:12,d:1},
+ {k:"esqueletico",r:"Músculo esquelético",u:"kg",min:15,max:70,d:1},
+ {k:"visceral",r:"Gordura visceral",u:"grau",min:1,max:30,d:0},
+ {k:"whr",r:"WHR / RCQ",u:"",min:0.6,max:1.3,d:2},
+ {k:"tmb",r:"Metabolismo basal",u:"kcal",min:1000,max:3500,d:0}];
+
+const PROMPT_BIO=`Esta imagem é um relatório de composição corporal do app Fitdays, em português.
+Extraia os valores e responda SOMENTE com um objeto JSON, sem texto em volta, neste formato:
+{"data":"AAAA-MM-DD","peso":0,"gordura":0,"bf":0,"proteica":0,"agua":0,"tronco":0,"esqueletico":0,"visceral":0,"whr":0,"tmb":0}
+
+Onde:
+- data: do campo "Tempo de teste". Vem em dd/mm/aaaa: o PRIMEIRO número é o dia, o segundo é o mês.
+  "30/11/2026 06:00:51" vira "2026-11-30". "07/12/2026 06:00:51" vira "2026-12-07" (7 de dezembro), nunca "2026-07-12".
+- peso: linha "Peso" da tabela de composição corporal, em kg
+- gordura: linha "Massa gorda", em kg (NÃO a porcentagem)
+- bf: "Taxa de gordura corporal", em %
+- proteica: linha "Massa proteica", em kg
+- agua: "Água corporal" ou "Peso da água", em kg
+- tronco: SÓ da tabela "Análise segmentar de gordura", o valor em kg do TRONCO — o do meio, nunca os braços nem as pernas.
+  Ao lado dela fica "Equilíbrio muscular", que também traz um tronco em kg, muito maior, porque é MÚSCULO: esse nunca serve.
+  Gordura de tronco de um adulto fica entre 2 e 12 kg; se o número passar disso, você pegou a tabela errada.
+- esqueletico: "Músculo esquelético", em kg
+- visceral: "Grau de gordura visceral", inteiro
+- whr: "WHR" ou "RCQ"
+- tmb: "Taxa metabólica basal", em kcal
+
+Ponto como separador decimal. Campo não visível: null.`;
+
+const META_CARDIO={total:150,Bike:90,"Tênis":60};
+const ATALHOS_MIN=[20,30,35,40,45,60];
+const COR_TIPO={Bike:"#C2410C","Tênis":"#1D9E75",Outro:"#888780"};
+/* Uma letra por tipo, para a tira do treino dizer o que foi feito no dia. */
+const SIGLA_CARDIO={Bike:"B","Tênis":"T",Outro:"O"};
+/* As letras dos treinos saem do próprio plano: quem treina 3 ou 5 dias muda
+   só o TREINOS, sem procurar "ABCD" espalhado pelo código. */
+const LETRAS=Object.keys(TREINOS);
+
+let DB=null,aba="treino",treinoAberto=null,cardioTipo="Bike",cache={};
+let dietaSub="plano",dietaDoc=null,dietaDia=null,saveT=null;
+let histFiltro=null,histDoc=null;
+let pesoSub="diario",bioForm={},bioMsg="",bioBase=null;
+let semanaVista=null,cardioEdit=null;
+const $=s=>document.querySelector(s), view=$("#view");
+const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const semana=(iso)=>{const a=new Date((iso||hoje())+"T12:00"),b=new Date(INICIO+"T12:00");
+  return Math.max(1,Math.min(10,Math.floor((a-b)/864e5/7)+1))};
+/* Milhar com ponto, como o resto do app escreve ("2.000 kcal"). */
+/** "4", "4 e 5", "4, 5 e 9" — para listar semanas numa frase. */
+const listaPt=a=>a.length<2?String(a[0]||""):a.slice(0,-1).join(", ")+" e "+a[a.length-1];
+const fmtMil=n=>Number(n).toLocaleString("pt-BR");
+const fmtD=iso=>iso?iso.slice(8,10)+"/"+iso.slice(5,7):"";
+/* Com ano. O histórico da balança atravessa anos — "07/12" sozinho não
+   distingue a medição deste ciclo da de doze meses atrás. */
+const fmtDA=iso=>iso?fmtD(iso)+"/"+iso.slice(0,4):"";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:null};
+
+/* ---------- semana: componentes compartilhados pelas 4 abas ---------- */
+const DIAS_LETRA=["S","T","Q","Q","S","S","D"];
+const isoDe=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+
+/* as 7 datas de uma semana do ciclo, de segunda a domingo — pura */
+function diasDaSemana(sem){
+  const b=new Date(INICIO+"T12:00");
+  b.setDate(b.getDate()+((sem||1)-1)*7);
+  const out=[];
+  for(let i=0;i<7;i++){const d=new Date(b);d.setDate(b.getDate()+i);out.push(isoDe(d))}
+  return out}
+
+const semVista=()=>semanaVista||semana();
+
+function seletorSemana(sem){
+  const d=diasDaSemana(sem);
+  return `<div class="selsem">
+    <button data-sem="${sem-1}"${sem<=1?" disabled":""} aria-label="Semana anterior">‹</button>
+    <div class="t">Semana ${sem}${sem===semana()?" · atual":""}
+      <span class="p">${fmtD(d[0])} a ${fmtD(d[6])} · ${esc(REGIME[sem-1]||"")}</span></div>
+    <button data-sem="${sem+1}"${sem>=10?" disabled":""} aria-label="Próxima semana">›</button>
+  </div>`}
+
+/* cels: { "AAAA-MM-DD": {txt, sub, cor, click} } */
+function tiraSemana(sem,cels){
+  const hj=hoje();
+  return `<div class="tira">${diasDaSemana(sem).map((d,i)=>{
+    const c=(cels&&cels[d])||{};
+    return `<div class="d${d===hj?" hj":""}">
+      <div class="dn">${DIAS_LETRA[i]}</div>
+      <button class="bx${c.cor?" on":""}${d===hj?" hj":""}" data-dia="${d}"${c.click?` data-abre="${esc(c.click)}"`:""}
+        ${c.cor?`style="background:${c.cor};border-color:${c.cor}"`:""}>
+        ${c.txt?`<span>${esc(c.txt)}</span>`:'<span class="vz">·</span>'}
+        ${c.sub?`<span class="s">${esc(c.sub)}</span>`:""}
+      </button></div>`}).join("")}</div>`}
+
+function wireSemana(){
+  view.querySelectorAll("[data-sem]").forEach(b=>b.onclick=()=>{
+    const n=+b.dataset.sem;
+    if(n>=1&&n<=10){semanaVista=n;render()}})}
+
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200)}
+
+/* ---------- armazenamento: db + espelho local ---------- */
+/* O banco só aceita ASCII letras, dígitos e _ - . ~ : @ + entre barras no
+   caminho do documento. "Tênis" fazia a gravação falhar em silêncio. */
+const idSeguro=s=>String(s==null?"":s).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/[^A-Za-z0-9_.~:@+-]/g,"-")||"x";
+
+function lsGet(c){try{return JSON.parse(localStorage.getItem("f2_"+c)||"{}")}catch(e){return{}}}
+function lsSet(c,id,o){try{const d=lsGet(c);d[id]=Object.assign({},o,{_id:id});
+  localStorage.setItem("f2_"+c,JSON.stringify(d))}catch(e){}}
+function lsDel(c,id){try{const d=lsGet(c);delete d[id];
+  localStorage.setItem("f2_"+c,JSON.stringify(d))}catch(e){}}
+/* Preserva o id do documento em _id. Sem ele não dá para apagar um registro
+   de cardio, cujo id tem sufixo aleatório e não é reconstruível. */
+function norm(r){if(!r)return[];const a=Array.isArray(r)?r:(r.docs||[]);
+  return a.map(d=>{try{
+    const v=typeof d.data==="function"?d.data():(d.data||d.value||d);
+    const id=d.id||(v&&v._id);
+    return (id&&v&&typeof v==="object")?Object.assign({},v,{_id:id}):v;
+  }catch(e){return d}}).filter(Boolean)}
+async function salvar(col,id,obj){
+  const k=idSeguro(id);
+  lsSet(col,k,obj);
+  if(!DB)return false;
+  try{await DB.doc(col+"/"+k).set(obj);return true}
+  catch(e){console.warn("db set",e);return false}
+}
+async function remover(col,id){
+  if(!id)return false;
+  const k=idSeguro(id);
+  lsDel(col,id);if(k!==id)lsDel(col,k);
+  if(DB){try{await DB.doc(col+"/"+k).delete()}catch(e){console.warn("db del",e)}}
+  invalida(col);
+  return true}
+
+/* Reenvia ao banco o que só existe no espelho local — registros de uma
+   gravação que falhou. Também corrige o id quando ele tem caractere
+   recusado pelo banco. Ver "Limitações conhecidas" no CLAUDE.md. */
+async function sincroniza(col,pendentes){
+  if(!DB||!pendentes.length)return;
+  for(const [id,doc] of pendentes){
+    const k=idSeguro(id);
+    const limpo=Object.assign({},doc);delete limpo._id;
+    try{
+      await DB.doc(col+"/"+k).set(limpo);
+      if(k!==id)lsDel(col,id);
+      lsSet(col,k,limpo);
+    }catch(e){console.warn("db sync",e)}
+  }
+  invalida(col)}
+/* id do documento: _id quando veio do banco, senão reconstruído pela convenção */
+function idDoc(col,o){
+  if(!o)return null;
+  if(o._id)return o._id;
+  if(col==="treinos")return o.data&&o.treino?o.data+"_"+o.treino:null;
+  return o.data||null}
+/* Junta o que veio do banco com o que só existe no espelho local.
+   Antes era tudo-ou-nada: se o banco devolvesse QUALQUER coisa, um registro
+   gravado só localmente ficava invisível. */
+function mescla(col,doBanco,doLocal){
+  const porId={},ordem=[];
+  const por=(x)=>{const i=idDoc(col,x);return i?idSeguro(i):null};
+  (doBanco||[]).forEach(x=>{const i=por(x);if(i&&!porId[i]){porId[i]=x;ordem.push(i)}});
+  const pend=[];
+  (doLocal||[]).forEach(x=>{const i=por(x);if(!i||porId[i])return;
+    porId[i]=x;ordem.push(i);pend.push([idDoc(col,x),x])});
+  return{lista:ordem.map(i=>porId[i]),pendentes:pend}}
+
+async function ler(col){
+  if(cache[col])return cache[col];
+  let doBanco=[];
+  if(DB){try{doBanco=norm(await DB.collection(col).get())}catch(e){console.warn("db get",e)}}
+  const m=mescla(col,doBanco,Object.values(lsGet(col)));
+  cache[col]=m.lista;
+  if(DB&&m.pendentes.length)sincroniza(col,m.pendentes).then(()=>render()).catch(()=>{});
+  return m.lista}
+function invalida(col){delete cache[col]}
+
+/* ---------- timer ---------- */
+let tmI=null;
+function startTimer(seg){
+  clearInterval(tmI);let t=seg;$("#tm").classList.add("on");
+  const upd=()=>{$("#tmV").textContent=Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+  upd();
+  tmI=setInterval(()=>{t--;if(t<=0){clearInterval(tmI);$("#tm").classList.remove("on");
+    if(navigator.vibrate)navigator.vibrate([200,100,200]);toast("Descanso acabou")}else upd()},1000)}
+$("#tmX").onclick=()=>{clearInterval(tmI);$("#tm").classList.remove("on")};
+
+/* ---------- navegação ---------- */
+/* Estado de sub-tela: qualquer coisa que desenhe uma view POR CIMA da aba.
+   Trocar de aba precisa zerar tudo isto, senão a navbar fica presa.
+   Ao criar um estado de sub-tela novo, acrescente aqui e em
+   "navbar: trocar de aba sai de qualquer sub-tela" (semana.test.mjs). */
+/* Pergunta de sim/não. Substitui o confirm() nativo, que é BLOQUEADO dentro
+   do iframe com sandbox sem allow-modals: ele devolve false sem lançar erro
+   nem avisar, então todo `if(!confirm(...))return` virava um no-op silencioso.
+   Devolve uma promise: `if(!await pergunta("..."))return`. */
+let fechaPergunta=null;
+function pergunta(msg,rotulo){
+  return new Promise(res=>{
+    const m=$("#modal");
+    m.innerHTML=`<div class="cx"><p>${esc(msg)}</p><div class="bs">`+
+      `<button id="cfNao" class="sec">Cancelar</button>`+
+      `<button id="cfSim">${esc(rotulo||"Apagar")}</button></div></div>`;
+    m.hidden=false;
+    fechaPergunta=v=>{m.innerHTML="";m.hidden=true;fechaPergunta=null;res(v)};
+    $("#cfNao").onclick=()=>fechaPergunta(false);
+    $("#cfSim").onclick=()=>fechaPergunta(true)})}
+
+/* Formulário em diálogo. Substitui prompt(), bloqueado pelo mesmo sandbox —
+   devolve null sem avisar. `campos` é [{id,rot,ph,modo}]; resolve com um
+   objeto {id: valor} ou null se cancelar. */
+function pedeDados(titulo,campos,rotulo){
+  return new Promise(res=>{
+    const m=$("#modal");
+    m.innerHTML=`<div class="cx"><p>${esc(titulo)}</p>`+
+      campos.map(c=>`<input id="fx_${c.id}" type="text" `+
+        `inputmode="${c.modo||"text"}" placeholder="${esc(c.ph||c.rot)}" `+
+        `aria-label="${esc(c.rot)}">`).join("")+
+      `<div class="bs"><button id="cfNao" class="sec">Cancelar</button>`+
+      `<button id="cfSim">${esc(rotulo||"Adicionar")}</button></div></div>`;
+    m.hidden=false;
+    fechaPergunta=v=>{
+      const r=v?Object.fromEntries(campos.map(c=>[c.id,$("#fx_"+c.id).value])):null;
+      m.innerHTML="";m.hidden=true;fechaPergunta=null;res(r)};
+    $("#cfNao").onclick=()=>fechaPergunta(false);
+    $("#cfSim").onclick=()=>fechaPergunta(true)})}
+
+/* Trocar de aba com o diálogo aberto tem que cancelá-lo, senão a promise fica
+   pendurada e o diálogo some sem resolver. */
+function limpaNavegacao(){
+  /* Sem await de propósito: a gravação já está a caminho e a tela vai embora.
+     Sem isto, o que foi digitado nos últimos instantes se perderia ao trocar
+     de aba — que é exatamente a fricção que o autosave veio remover. */
+  flushAuto();
+  treinoAberto=null;histFiltro=null;histDoc=null;
+  if(fechaPergunta)fechaPergunta(false)}
+
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  aba=b.dataset.tab;limpaNavegacao();
+  document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-current",x===b?"true":"false"));
+  render()});
+$("#hB").onclick=()=>{
+  if(histDoc!==null)histDoc=null;
+  else if(histFiltro!==null)histFiltro=null;
+  else treinoAberto=null;
+  render()};
+
+/* ---------- views ---------- */
+async function render(){
+  const s=semana();
+  const nohist=histDoc!==null||histFiltro!==null;
+  $("#hB").style.display=(treinoAberto||nohist)?"block":"none";
+  if(nohist){
+    $("#hT").textContent="Histórico";
+    $("#hS").textContent=histFiltro?("Treino "+histFiltro):"Todas as sessões";
+    return viewHist();
+  }
+  if(aba==="treino"&&treinoAberto){
+    $("#hT").textContent="Treino "+treinoAberto;
+    $("#hS").textContent=TREINOS[treinoAberto].dia+" · Semana "+s;
+    return viewTreino(treinoAberto);
+  }
+  $("#hS").textContent=CICLO.nome+" · Semana "+s+" de "+METAS_SEM.length+" · "+REGIME[s-1];
+  if(aba==="treino"){$("#hT").textContent="Treino";return viewHome()}
+  if(aba==="peso"){$("#hT").textContent="Peso";return viewPeso()}
+  if(aba==="cardio"){$("#hT").textContent="Cardio";return viewCardio()}
+  if(aba==="dieta"){$("#hT").textContent="Dieta";return viewDieta()}
+  $("#hT").textContent="Dados";return viewDados()}
+
+async function viewHome(){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const tr=await ler("treinos"), s=semana();
+  const feitos={};tr.forEach(t=>{if(t&&t.semana===s&&t.treino)feitos[t.treino]=t.data});
+  const dow=new Date().getDay(), map={1:"A",2:"B",3:"C",4:"D"}, sug=map[dow];
+  let h='<div class="grid2">';
+  for(const L of LETRAS){
+    const t=TREINOS[L], ok=feitos[L];
+    h+=`<button class="pick${L===sug&&!ok?" hoje":""}" data-go="${L}">
+      <div class="d">${esc(t.dia)}</div><div class="l">Treino ${L}</div>
+      <div class="f">${esc(t.foco)}</div>
+      ${ok?`<div class="ok">✓ feito em ${fmtD(ok)}</div>`:""}</button>`}
+  h+='</div>';
+  const pes=await ler("peso"), cd=await ler("cardio"), di=await ler("dieta");
+  const sv=semVista(), dias=diasDaSemana(sv);
+
+  /* uma célula por dia: letra do treino, e a sigla do cardio abaixo. Siglas
+     em vez de bolinhas: "A" com um ponto embaixo não dizia se foi bike ou
+     tênis, e é justamente isso que se quer ler de relance. */
+  const cels={};
+  tr.forEach(t=>{if(t&&dias.indexOf(t.data)>=0)
+    cels[t.data]={txt:t.treino,cor:"var(--accent)",click:t.data}});
+  cd.forEach(c=>{
+    if(!c||dias.indexOf(c.data)<0)return;
+    const sg=SIGLA_CARDIO[c.tipo]||SIGLA_CARDIO.Outro;
+    const e=cels[c.data]||(cels[c.data]={txt:"",cor:COR_TIPO[c.tipo]||COR_TIPO.Outro,click:c.data});
+    /* duas sessões de bike no mesmo dia não viram "BB" */
+    if((e.sub||"").indexOf(sg)<0)e.sub=(e.sub||"")+sg});
+  /* dia só de cardio: a sigla é o conteúdo principal, não um rodapé de nada */
+  Object.keys(cels).forEach(d=>{const e=cels[d];
+    if(!e.txt&&e.sub){e.txt=e.sub;e.sub=""}});
+
+  const nSem=tr.filter(t=>t&&dias.indexOf(t.data)>=0).length;
+  const minSem=cd.filter(c=>c&&dias.indexOf(c.data)>=0).reduce((a,c)=>a+(c.min||0),0);
+  const pSem=pes.filter(p=>p&&p.peso!=null&&dias.indexOf(p.data)>=0);
+  const med=pSem.length?pSem.reduce((a,p)=>a+p.peso,0)/pSem.length:null;
+  const dSem=di.filter(x=>x&&dias.indexOf(x.data)>=0);
+  const refOk=dSem.reduce((a,x)=>a+(x.ref||[]).filter(r=>r&&r.status==="ok").length,0);
+  const refMarc=dSem.reduce((a,x)=>a+(x.ref||[]).filter(r=>r&&r.status).length,0);
+
+  h+=seletorSemana(sv)+`<div class="card">${tiraSemana(sv,cels)}
+    <div class="lg"><span><i style="background:var(--accent)"></i>treino</span>
+      <span><i style="background:${COR_TIPO.Bike}"></i>bike</span>
+      <span><i style="background:${COR_TIPO["Tênis"]}"></i>tênis</span>
+      <span style="margin-left:auto">B = bike · T = tênis</span></div>
+    <div class="sp"></div><div class="row">
+      <div class="stat" style="flex:1"><div class="v" style="color:${nSem>=LETRAS.length?"var(--ok)":"inherit"}">${nSem}<span style="font-size:14px;color:var(--muted)">/${LETRAS.length}</span></div><div class="k">treinos</div></div>
+      <div class="stat" style="flex:1"><div class="v" style="color:${minSem>=META_CARDIO.total?"var(--ok)":"inherit"}">${minSem}<span style="font-size:14px;color:var(--muted)">/${META_CARDIO.total}</span></div><div class="k">min cardio</div></div>
+      <div class="stat" style="flex:1"><div class="v">${med!=null?med.toFixed(1):"—"}</div><div class="k">peso médio</div></div>
+      <div class="stat" style="flex:1"><div class="v">${refMarc?Math.round(refOk/refMarc*100)+"%":"—"}</div><div class="k">dieta</div></div>
+    </div>
+    <p class="hint">${nSem?"Toque num dia com treino para ver a sessão.":"Nenhum treino registrado nesta semana."}</p>
+  </div>`;
+  view.innerHTML=h;
+  view.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{treinoAberto=b.dataset.go;render()});
+  view.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{histDoc=b.dataset.abre;render()});
+  wireSemana()}
+
+async function viewTreino(L){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const t=TREINOS[L], s=semana(), tr=await ler("treinos");
+  const ant=tr.filter(x=>x&&x.treino===L&&x.data<hoje()).sort((a,b)=>a.data<b.data?1:-1)[0];
+  const atual=tr.find(x=>x&&x.treino===L&&x.data===hoje());
+  const base=atual||ant, herdado=!atual&&!!ant;
+  const jaSalvo=exComRegistro(atual);
+  let h="";
+  if(atual)h='<div class="banner"><b>Treino salvo hoje.</b> O que você digitar vai sendo gravado sozinho.</div>';
+  else if(ant)h=`<div class="banner"><b>Em cinza, a sessão de ${fmtD(ant.data)}</b> — são só referência, os campos estão vazios. Toque em <b>usar</b> para repetir os valores. Vai salvando sozinho conforme você preenche.</div>`;
+  h+=`<button class="btn sec sm" id="hist" style="margin-bottom:12px">📋 Sessões anteriores do Treino ${L}</button>`;
+  const resumo=(sets)=>(sets||[]).filter(x=>x&&x.r).map(x=>esc(x.r)+(x.c?"×"+esc(x.c):"")).join(" · ")||"—";
+  t.ex.forEach((e,i)=>{
+    const prev=base&&base.ex&&base.ex[i]?base.ex[i]:null;
+    const prevA=ant&&ant.ex&&ant.ex[i]?ant.ex[i]:null;
+    h+=`<div class="card${e.bm?" bm":""}">
+      <div class="ex-h"><div class="num">${i+1}</div><div class="ex-n">${esc(e.n)}${e.bm?' <span class="tag">BENCHMARK</span>':""}</div><span class="nv${jaSalvo[i]?" on":""}" data-nv="${i}" title="salvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3-1.2A3.8 3.8 0 0 0 7 18z"/></svg></span></div>
+      <div class="meta">${e.s} séries × ${esc(e.r)} · descanso ${e.d<60?e.d+" s":Math.round(e.d/60*10)/10+" min"}${e.obs?" · "+esc(e.obs):""}</div>
+      ${e.alvo?`<div class="alvo">Alvo: manter ${esc(e.alvo)}</div>`:""}`;
+    /* Valor da sessão anterior entra como PLACEHOLDER, não como valor. O campo
+       fica de fato vazio: assim nada é gravado por engano e o treino só conta
+       como feito quando o usuário digita. O botão "usar" escreve os valores de
+       verdade, quando ele quiser repetir a sessão passada. */
+    const usarVal=v=>herdado?"":esc(v||"");
+    const usarPh=(v,pad)=>herdado&&v?esc(v):pad;
+    const usarPrev=v=>herdado&&v?` data-prev="${esc(v)}"`:"";
+    const clPrev=v=>herdado&&v?" prev":"";
+    const temAnterior=herdado&&prevA&&(
+      (prevA.sets||[]).some(x=>x&&(x.r||x.c))||(prevA.sets2||[]).some(x=>x&&(x.r||x.c))||
+      (prevA.rir!=null&&prevA.rir!==""));
+    if(prevA&&prevA.sets)h+=`<div class="ult">Última${e.bi?" ("+esc(e.bi[0])+")":""}: ${resumo(prevA.sets)}${
+      e.bi&&prevA.sets2?`<br>Última (${esc(e.bi[1])}): ${resumo(prevA.sets2)}`:""}${
+      temAnterior?`<button class="usar" data-usa="${i}">usar</button>`:""}</div>`;
+    const bloco=(b)=>{
+      let o=e.bi?`<div class="sub${b?" b2":""}">${esc(e.bi[b])}</div>`:"";
+      o+='<div class="sets">';
+      for(let k=0;k<e.s;k++){
+        const arr=b?(prev&&prev.sets2):(prev&&prev.sets);
+        const p=arr&&arr[k]?arr[k]:{};
+        o+=`<div class="set"><span class="lb">S${k+1}</span>
+          <input class="f1${clPrev(p.r)}" type="text" inputmode="numeric" placeholder="${usarPh(p.r,"reps")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="r"${usarPrev(p.r)} value="${usarVal(p.r)}">
+          <span class="x">×</span>
+          <input class="f2${clPrev(p.c)}" type="text" inputmode="decimal" placeholder="${usarPh(p.c,"carga")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="c"${usarPrev(p.c)} value="${usarVal(p.c)}">
+          <span class="u">kg</span></div>`}
+      return o+'</div>'};
+    h+=bloco(0);
+    if(e.bi)h+=bloco(1);
+    const pr=prev&&prev.rir!=null?prev.rir:"";
+    h+=`<div class="rir"><label for="rir${i}">RIR da última série</label>
+      <input id="rir${i}" class="${clPrev(pr).trim()}" type="text" inputmode="numeric" placeholder="${usarPh(pr,"")}" data-e="${i}" data-f="rir"${usarPrev(pr)} value="${usarVal(pr)}"></div>`;
+    /* nota nunca é herdada: o substituto da semana passada não é o desta */
+    if(prevA&&prevA.nota)h+=`<div class="ult" style="margin-left:0">Nota de ${fmtD(ant.data)}: ${esc(prevA.nota)}</div>`;
+    h+=`<input class="nota" type="text" data-e="${i}" data-f="nota"
+        placeholder="Exercício alternativo ou observação" value="${esc(atual&&atual.ex&&atual.ex[i]&&atual.ex[i].nota||"")}">
+      <button class="rest" data-rest="${e.d}">⏱ Iniciar descanso</button></div>`});
+  h+=`<div class="card"><label class="hint" for="obs" style="display:block;margin:0 0 7px">Observações do treino</label>
+    <input id="obs" type="text" style="text-align:left;padding:12px" value="${esc(atual&&atual.obs||"")}" placeholder="opcional"></div>
+    <div class="autoEstado" id="autoEstado">${atual?"salvo automaticamente":"nada registrado ainda"}</div>
+    <button class="btn" id="back">Voltar</button><div class="sp"></div>
+    ${atual?`<button class="btn sec sm" id="delTreino">Apagar o treino de hoje</button>`:""}`;
+  view.innerHTML=h;
+  view.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{
+    inp.classList.remove("herdado");inp.classList.remove("auto");
+    const f=inp.dataset.f;
+    if((f!=="r"&&f!=="c")||+inp.dataset.s!==0)return;
+    const alvos=Array.prototype.slice.call(view.querySelectorAll(
+      `input[data-e="${inp.dataset.e}"][data-b="${inp.dataset.b}"][data-f="${f}"]`))
+      .filter(o=>+o.dataset.s>0);
+    const novo=propagar(inp.value,alvos.map(o=>({v:o.value,
+      herdado:o.classList.contains("herdado"),auto:o.classList.contains("auto")})));
+    alvos.forEach((o,k)=>{o.value=novo[k].v;
+      o.classList.toggle("herdado",novo[k].herdado);
+      o.classList.toggle("auto",novo[k].auto)})}));
+
+  /* Autosave. Nunca chama render(): re-renderizar durante a digitação faria o
+     input perder o foco e o teclado fechar no celular. Por isso o estado vai
+     num rótulo discreto, e não num toast nem numa reconstrução da tela.
+     `temHoje` acompanha se existe documento de hoje, para saber se há o que
+     apagar quando o usuário limpa tudo. */
+  let temHoje=!!atual;
+  const rotulo=$("#autoEstado");
+  const diz=m=>{if(rotulo)rotulo.textContent=m};
+  /* Acende a nuvem dos exercícios que estão salvos. Fora do render(): a tela
+     não pode ser reconstruída durante a digitação. */
+  const nuvens=flags=>view.querySelectorAll("[data-nv]").forEach(el=>
+    el.classList.toggle("on",!!flags[+el.dataset.nv]));
+  const gravaAuto=async()=>{
+    const id=hoje()+"_"+L;
+    if(temRegistro(camposTreino())){
+      const o=coletaTreino(t,L);
+      diz("salvando…");
+      await salvar("treinos",id,o);invalida("treinos");
+      temHoje=true;diz("salvo automaticamente");nuvens(exComRegistro(o))}
+    else if(temHoje){
+      /* Tudo zerado ou vazio: o treino deixa de contar como feito. */
+      diz("salvando…");
+      await remover("treinos",idDoc("treinos",atual)||id);invalida("treinos");
+      temHoje=false;diz("sem registro — nada marcado");nuvens([])}};
+  view.querySelectorAll("input").forEach(inp=>
+    inp.addEventListener("input",()=>{diz("…");agendaAuto(gravaAuto)}));
+
+  /* "usar": escreve de verdade os valores da sessão anterior que até então
+     eram só placeholder. A partir daí são valores do usuário como quaisquer
+     outros — contam para o treino valer como feito, e param de seguir a
+     série 1, porque deixam de estar vazios. */
+  view.querySelectorAll("[data-usa]").forEach(b=>b.onclick=()=>{
+    let n=0;
+    view.querySelectorAll(`input[data-e="${b.dataset.usa}"]`).forEach(o=>{
+      const p=o.dataset?o.dataset.prev:null;
+      if(p==null||p==="")return;
+      o.value=p;o.classList.remove("auto");o.classList.remove("prev");n++});
+    if(n){diz("…");agendaAuto(gravaAuto)}});
+  view.querySelectorAll("[data-rest]").forEach(b=>b.onclick=()=>startTimer(+b.dataset.rest));
+  $("#back").onclick=async()=>{
+    /* Espera a gravação pendente ANTES de voltar: sem isso a lista de treinos
+       se reconstrói antes da escrita e volta sem o ✓ do que acabou de ser
+       preenchido. O botão Salvar fazia esse papel; agora é este. */
+    await flushAuto();
+    treinoAberto=null;render()};
+  $("#hist").onclick=()=>{histFiltro=L;render()};
+  const dt=$("#delTreino");
+  if(dt)dt.onclick=async()=>{
+    if(!await pergunta(`Apagar o Treino ${L} de ${fmtD(hoje())}? As séries registradas serão perdidas.`))return;
+    dt.disabled=true;
+    await remover("treinos",idDoc("treinos",atual)||hoje()+"_"+L);
+    toast("Treino apagado");treinoAberto=null;render()};
+}
+
+/* valida os campos da bioimpedância; devolve os aceitos e os fora de faixa.
+   Pura e testável: é a defesa contra leitura errada da foto. */
+function validaBio(bruto){
+  const ok={},rej=[];
+  BIO_CAMPOS.forEach(c=>{
+    const v=num(bruto&&bruto[c.k]!=null?bruto[c.k]:"");
+    if(v==null)return;
+    if(v<c.min||v>c.max){rej.push(c.r);return}
+    ok[c.k]=v});
+  return{ok,rej}}
+
+/* A data vem de OCR do print da balança, e o Fitdays escreve dd/mm/aaaa.
+   "07/12/2026" já foi lido como "2026-07-12": uma data com cara de válida,
+   cinco meses no passado, que virou o id do documento e sobrescreveu em
+   silêncio a medição daquele dia. O id é a data, então data errada não é só
+   um campo errado — é gravar em cima de outro registro. Daí a janela: foto de
+   balança é de hoje ou de poucos dias atrás, nunca do futuro. */
+function dataBio(extraida,hj){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(extraida==null?"":extraida)))return{data:hj,aviso:null};
+  const dias=(new Date(extraida+"T12:00")-new Date(hj+"T12:00"))/864e5;
+  if(dias>0)return{data:hj,
+    aviso:"A data lida ("+fmtD(extraida)+") está no futuro. Usei hoje — confira."};
+  if(dias<-7)return{data:hj,
+    aviso:"A data lida ("+fmtD(extraida)+") está longe demais no passado. Usei hoje — confira."};
+  return{data:extraida,aviso:null}}
+
+function fmtBio(k,v){
+  if(v==null)return "—";
+  const c=BIO_CAMPOS.find(x=>x.k===k);
+  return v.toFixed(c?c.d:1)}
+
+/* ---------- comparação da balança ----------
+   O que interessa é o que mudou NESTE ciclo, então a base padrão é a primeira
+   medição a partir do INICIO — não a mais antiga do banco, que pode ser de um
+   ano atrás e diluir o resultado da fase. O dropdown deixa escolher outra. */
+
+/** As medições que podem servir de base: todas menos a mais recente, que é o
+ *  outro lado da comparação. `bio` vem da mais nova para a mais antiga. */
+function basesBio(bio){return (bio||[]).slice(1)}
+
+/** Resolve a base: a escolhida, senão a mais antiga dentro do ciclo, senão a
+ *  mais antiga que existir. */
+function baseBio(bio,escolhida){
+  const ant=basesBio(bio);
+  if(!ant.length)return null;
+  if(escolhida){const e=ant.find(b=>b&&b.data===escolhida);if(e)return e}
+  const ciclo=ant.filter(b=>b&&b.data>=INICIO);
+  return ciclo.length?ciclo[ciclo.length-1]:ant[ant.length-1]}
+
+/** Os pontos de um campo entre duas datas, do mais antigo para o mais novo.
+ *  Medição sem aquele campo fica de fora: ponto sem valor não é zero. */
+function serieBio(bio,campo,de,ate){
+  return (bio||[]).filter(b=>b&&b.data>=de&&b.data<=ate&&b[campo]!=null)
+    .map(b=>({data:b.data,v:b[campo]}))
+    .sort((a,b)=>a.data<b.data?-1:(a.data>b.data?1:0))}
+
+/* Quatro campos no gráfico, não os dez: num corte o que decide é peso caindo,
+   gordura caindo e músculo parado. `dir` é a direção boa — 0 quando não há
+   uma (peso sobe na manutenção de propósito). */
+const BIO_GRAF=[
+ {k:"peso",r:"Peso",u:"kg",dir:0},
+ {k:"gordura",r:"Massa gorda",u:"kg",dir:-1},
+ {k:"bf",r:"Taxa de gordura",u:"%",dir:-1},
+ {k:"esqueletico",r:"Músculo esquelético",u:"kg",dir:1}];
+
+/** SVG de uma série. Sem eixo Y: com poucos pontos o valor escrito em cima de
+ *  cada um lê melhor que uma régua, e é o que sobrevive à rolagem horizontal
+ *  (um eixo fixo sairia da tela junto com o resto). */
+function graficoBio(pontos,campo){
+  const c=BIO_GRAF.find(x=>x.k===campo)||{k:campo,r:campo,u:"",dir:0};
+  const n=pontos.length;
+  if(!n)return "";
+  const PAS=62, ALT=118, TOPO=26, BASE=86, ESQ=34;
+  const larg=Math.max(300,ESQ*2+(n-1)*PAS);
+  const vs=pontos.map(p=>p.v);
+  const mn=Math.min(...vs), mx=Math.max(...vs), amp=mx-mn;
+  const y=v=>amp<1e-9?(TOPO+BASE)/2:BASE-((v-mn)/amp)*(BASE-TOPO);
+  const x=i=>n===1?larg/2:ESQ+i*((larg-ESQ*2)/(n-1));
+  const pts=pontos.map((p,i)=>[x(i),y(p.v)]);
+  const linha=pts.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" ");
+
+  const d=n>1?pontos[n-1].v-pontos[0].v:0;
+  const cor=!c.dir||!n||Math.abs(d)<1e-9?"var(--muted)"
+    :(d<0)===(c.dir<0)?"var(--ok)":"var(--accent)";
+
+  let g=`<div class="grafh"><span class="n">${esc(c.r)}</span>
+    <span style="font-size:11.5px;color:var(--muted)">${esc(c.u)}</span>
+    <span class="d" style="color:${cor}">${n>1?(d>=0?"+":"")+d.toFixed(c.k==="whr"?2:1):"—"}</span></div>
+  <div class="graf"><svg width="${larg}" height="${ALT}" viewBox="0 0 ${larg} ${ALT}"
+    role="img" aria-label="${esc(c.r)} ao longo do período">`;
+  if(n>1)g+=`<path d="${linha}" fill="none" stroke="var(--accent)" stroke-width="2"
+    stroke-linecap="round" stroke-linejoin="round"/>`;
+  pontos.forEach((p,i)=>{
+    const [px,py]=pts[i];
+    g+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4"
+      fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>
+    <text x="${px.toFixed(1)}" y="${(py-11).toFixed(1)}" text-anchor="middle"
+      font-size="12" font-weight="700" fill="var(--ink)">${esc(fmtBio(campo,p.v))}</text>
+    <text x="${px.toFixed(1)}" y="${ALT-8}" text-anchor="middle"
+      font-size="10.5" fill="var(--muted)">${esc(fmtD(p.data))}</text>`});
+  return g+"</svg></div>"}
+
+async function htmlBalanca(){
+  const bio=(await ler("bio")).filter(x=>x&&x.data).sort((a,b)=>a.data<b.data?1:-1);
+  const ult=bio[0];
+  let h="";
+
+  h+=`<div class="card">
+    <div class="hint" style="margin:0 0 10px">Tire um print do relatório do Fitdays e deixe o Claude
+      preencher. Os valores entram no formulário para você conferir — nada é salvo sozinho.</div>
+    <input type="file" id="bioFile" accept="image/*" style="display:none">
+    <button class="btn sec" id="bioFoto">📷 Ler foto do relatório</button>
+    ${bioMsg?`<p class="hint" style="margin-top:9px">${esc(bioMsg)}</p>`:""}</div>`;
+
+  h+=`<div class="card">
+    <div class="fld" style="margin-bottom:12px"><label>Data da medição</label>
+      <input id="bioData" type="date" value="${esc(bioForm.data||hoje())}"></div>
+    <div class="grid">`;
+  BIO_CAMPOS.forEach(c=>{
+    h+=`<div class="fld"><label>${esc(c.r)}${c.u?` <span class="un">(${esc(c.u)})</span>`:""}</label>
+      <input type="text" inputmode="decimal" data-bio="${c.k}"
+        value="${esc(bioForm[c.k]!=null?bioForm[c.k]:"")}" placeholder="—"></div>`});
+  h+=`</div><div class="sp"></div><button class="btn" id="bioSalvar">Salvar medição</button></div>`;
+
+  const base=baseBio(bio,bioBase);
+  if(ult){
+    h+=`<h2>Última medição · ${fmtDA(ult.data)}</h2><div class="card"><div class="row">
+      <div class="stat" style="flex:1"><div class="v">${fmtBio("peso",ult.peso)}<span class="un2">kg</span></div><div class="k">peso</div></div>
+      <div class="stat" style="flex:1"><div class="v" style="color:var(--accent)">${fmtBio("gordura",ult.gordura)}<span class="un2">kg</span></div><div class="k">massa gorda</div></div>
+      <div class="stat" style="flex:1"><div class="v">${fmtBio("bf",ult.bf)}<span class="un2">%</span></div><div class="k">gordura</div></div>
+    </div>`;
+    const ant=basesBio(bio);
+    if(ant.length){
+      h+=`<div class="sp"></div><div class="fld"><label>Comparar com</label><div class="sel">
+        <select id="bioCmp">${(()=>{
+          /* O rótulo marca UMA medição: a mais antiga dentro do ciclo. Marcar
+             toda medição posterior ao INICIO faria "início do ciclo" aparecer
+             três vezes assim que ele pesar de novo. */
+          const noCiclo=ant.filter(x=>x.data>=INICIO);
+          const abre=noCiclo.length?noCiclo[noCiclo.length-1].data:null;
+          return ant.map(b2=>`<option value="${esc(b2.data)}"${
+            base&&b2.data===base.data?" selected":""}>${fmtDA(b2.data)}${
+            b2.data===abre?" · início do ciclo":""} — ${fmtBio("peso",b2.peso)} kg</option>`).join("")
+        })()}</select></div></div>`}
+    if(base&&base!==ult){
+      const dl=(k)=>{const a2=ult[k],b2=base[k];
+        if(a2==null||b2==null)return null;
+        return a2-b2};
+      const linha=(rot,k,u,dir)=>{
+        const v=dl(k);
+        if(v==null)return `<tr><td>${esc(rot)}</td><td class="r" style="color:var(--faint)">—</td></tr>`;
+        const cor=!dir||Math.abs(v)<1e-9?"var(--ink)"
+          :(v<0)===(dir<0)?"var(--ok)":"var(--accent)";
+        return `<tr><td>${esc(rot)}</td><td class="r" style="font-weight:600;color:${cor}">${
+          (v>=0?"+":"")+v.toFixed(k==="whr"?2:1)} ${esc(u)}</td></tr>`};
+      h+=`<div class="sp"></div><table>
+        <tr><th>Desde ${fmtDA(base.data)}</th><th class="r">Variação</th></tr>
+        ${linha("Peso","peso","kg",0)}
+        ${linha("Massa gorda","gordura","kg",-1)}
+        ${linha("Taxa de gordura","bf","%",-1)}
+        ${linha("Massa proteica","proteica","kg",1)}
+        ${linha("Músculo esquelético","esqueletico","kg",1)}
+        ${linha("Gordura do tronco","tronco","kg",-1)}
+      </table>`}
+    h+=`</div>`}
+
+  /* Gráficos do período escolhido. Só fazem sentido com dois pontos ou mais —
+     com um ponto só não há diferença para ver. */
+  if(base&&ult&&base!==ult){
+    const graficos=BIO_GRAF.map(c=>{
+      const pts=serieBio(bio,c.k,base.data,ult.data);
+      return pts.length>1?graficoBio(pts,c.k):""}).filter(Boolean);
+    if(graficos.length){
+      h+=`<h2>De ${fmtDA(base.data)} até ${fmtDA(ult.data)}</h2>
+        <div class="card">${graficos.join('<div class="sp"></div>')}
+        <p class="hint">Um ponto por medição do período. Arraste de lado quando
+        houver mais pontos do que cabe na tela.</p></div>`}}
+
+  if(bio.length){
+    h+=`<h2>Histórico</h2><div class="card"><table>
+      <tr><th>Data</th><th class="c">Peso<span class="un3">kg</span></th>
+        <th class="c">M. gorda<span class="un3">kg</span></th>
+        <th class="c">BF<span class="un3">%</span></th>
+        <th class="c">Proteica<span class="un3">kg</span></th><th class="r"></th></tr>`;
+    bio.slice(0,24).forEach(b=>{const id=idDoc("bio",b);
+      h+=`<tr><td style="white-space:nowrap">${fmtDA(b.data)}</td>
+        <td class="c">${fmtBio("peso",b.peso)}</td>
+        <td class="c" style="font-weight:600">${fmtBio("gordura",b.gordura)}</td>
+        <td class="c">${fmtBio("bf",b.bf)}</td>
+        <td class="c">${fmtBio("proteica",b.proteica)}</td>
+        <td class="r">${id?`<button class="mini" data-bdel="${esc(id)}" aria-label="Apagar">✕</button>`:""}</td></tr>`});
+    h+=`</table><p class="hint">Salvar na mesma data sobrescreve a medição. ✕ apaga.${
+      bio.length>24?` Mostrando as 24 mais recentes de ${bio.length}.`:""}</p></div>`}
+
+  h+=`<p class="hint">Pese-se sempre na mesma condição: manhã, em jejum, antes de treinar.
+    A bioimpedância oscila mais em um dia do que a gordura muda em uma semana — leia como
+    tendência de 3 a 4 semanas, nunca semana contra semana.</p>`;
+  return h}
+
+async function htmlDiario(){
+  const pes=await ler("peso"), d=hoje();
+  const sv=semVista(), diasSV=diasDaSemana(sv);
+  const atual=pes.find(p=>p&&p.data===d);
+  const sem=pes.filter(p=>p&&p.peso!=null&&diasSV.indexOf(p.data)>=0);
+  const med=sem.length?sem.reduce((a,p)=>a+p.peso,0)/sem.length:null;
+  const meta=METAS_SEM[sv-1];
+  let h=`<div class="card"><div class="hint" style="margin:0 0 8px">Peso de hoje · ${fmtD(d)} · em jejum, após o banheiro</div>
+    <div class="big"><input id="pv" type="text" inputmode="decimal" placeholder="00.0" value="${atual&&atual.peso!=null?atual.peso:""}"></div>
+    <div class="sp"></div><button class="btn" id="ps">Salvar peso</button></div>
+    `;
+  const cels={};
+  pes.forEach(p=>{if(p&&p.peso!=null&&diasSV.indexOf(p.data)>=0)
+    cels[p.data]={txt:p.peso.toFixed(1).replace(".",","),cor:"var(--accent)"}});
+  h+=seletorSemana(sv)+`<div class="card">${tiraSemana(sv,cels)}
+    <div class="sp"></div><div class="row">
+      <div class="stat" style="flex:1"><div class="v">${med!=null?med.toFixed(1):"—"}</div><div class="k">média (${sem.length}/7)</div></div>
+      <div class="stat" style="flex:1"><div class="v">${meta!=null?meta.toFixed(1):"—"}</div><div class="k">meta</div></div>
+      <div class="stat" style="flex:1"><div class="v" style="color:${med!=null&&meta!=null?(med<=meta?"var(--ok)":"var(--accent)"):"inherit"}">${med!=null&&meta!=null?(med-meta>=0?"+":"")+(med-meta).toFixed(1):"—"}</div><div class="k">diferença</div></div>
+    </div>
+    <p class="hint">${sem.length<7?`Faltam ${7-sem.length} pesagem(ns) nesta semana. Só a média conta — o dia a dia oscila muito.`:"Semana completa."}</p>
+  </div>`;
+  /* Mesmo gráfico da balança, com os pesos da semana vista. Dois pontos já
+     dizem a direção, que é o que a média sozinha esconde. */
+  const ptsSem=serieBio(pes,"peso",diasSV[0],diasSV[6]);
+  if(ptsSem.length>1)
+    h+=`<h2>Peso na semana ${sv}</h2><div class="card">${graficoBio(ptsSem,"peso")}
+      <p class="hint">Um ponto por pesagem. O dia a dia oscila:
+      a linha importa mais que qualquer ponto isolado.</p></div>`;
+
+  const ult=pes.filter(p=>p&&p.peso!=null).sort((a,b)=>a.data<b.data?1:-1).slice(0,10);
+  if(ult.length){h+=`<h2>Últimos registros</h2><div class="card"><table>
+      <tr><th>Data</th><th class="c">Semana</th>
+        <th class="c">Peso<span class="un3">kg</span></th><th class="r"></th></tr>`;
+    ult.forEach(p=>{const id=idDoc("peso",p);
+      h+=`<tr><td style="white-space:nowrap">${fmtDA(p.data)}</td>
+      <td class="c" style="color:var(--muted)">${p.semana||""}</td>
+      <td class="c" style="font-weight:600">${fmtBio("peso",p.peso)}</td>
+      <td class="r">${id?`<button class="mini" data-pdel="${esc(id)}" aria-label="Apagar">✕</button>`:""}</td></tr>`});
+    /* O </table> vem ANTES do <p>: um <p> dentro de <table> é adotado pelo
+       navegador para fora, e a dica aparecia em cima da tabela. */
+    h+='</table><p class="hint">Para corrigir, basta salvar o peso de novo no mesmo dia. ✕ apaga o registro.</p></div>'}
+  return h}
+
+async function viewPeso(){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const s=semana(), d=hoje();
+  let h=`<div class="chips" style="margin-bottom:13px">
+    <button class="chip" data-ps="diario" aria-pressed="${pesoSub==="diario"}" style="flex:1">Diário</button>
+    <button class="chip" data-ps="balanca" aria-pressed="${pesoSub==="balanca"}" style="flex:1">Balança</button></div>`;
+  h+=pesoSub==="balanca"?await htmlBalanca():await htmlDiario();
+  view.innerHTML=h;
+
+  view.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{pesoSub=b.dataset.ps;bioMsg="";render()});
+  wireSemana();
+
+  const ps=$("#ps");
+  if(ps)ps.onclick=async()=>{
+    const v=num($("#pv").value);
+    if(v==null||v<40||v>160)return toast("Peso inválido");
+    ps.disabled=true;ps.textContent="Salvando…";
+    await salvar("peso",d,{data:d,semana:s,peso:v,ts:Date.now()});invalida("peso");
+    toast("Peso salvo");render()};
+
+  const bf=$("#bioFoto"), bfile=$("#bioFile");
+  if(bf&&bfile){
+    bf.onclick=()=>bfile.click();
+    bfile.onchange=async(ev)=>{
+      const f=ev.target.files&&ev.target.files[0];
+      if(!f)return;
+      bioMsg="Lendo o relatório…";bf.disabled=true;render();
+      try{
+        const sp=await claude.use("sample");
+        if(!sp){bioMsg="Leitura automática indisponível. Preencha à mão.";render();return}
+        const lim=sp.limits?await sp.limits():{images:true};
+        if(!lim||!lim.images){bioMsg="Este aparelho não envia imagens. Preencha à mão.";render();return}
+        const r=await sp.json(PROMPT_BIO,{images:[f],modelTier:"default"});
+        const {ok,rej}=validaBio(r);
+        bioForm={};
+        BIO_CAMPOS.forEach(c=>{if(ok[c.k]!=null)bioForm[c.k]=fmtBio(c.k,ok[c.k])});
+        const dt=dataBio(r&&r.data,hoje());
+        bioForm.data=dt.data;
+        if(dt.aviso)bioMsg=dt.aviso;
+        const n=Object.keys(ok).length;
+        bioMsg=n?`${n} campo(s) preenchido(s). Confira antes de salvar.`
+                :"Não consegui ler os valores. Preencha à mão.";
+        if(rej.length)bioMsg+=" Ignorados por estarem fora da faixa: "+rej.join(", ")+".";
+      }catch(e){
+        bioMsg=(e&&e.code==="not_granted")?"Leitura automática não autorizada. Preencha à mão."
+             :"Não consegui ler a imagem. Preencha à mão.";
+      }
+      render()}}
+
+  const bc=$("#bioCmp");
+  if(bc)bc.onchange=()=>{bioBase=bc.value;render()};
+
+  view.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{
+    if(!await pergunta("Apagar este registro de peso?"))return;
+    b.disabled=true;await remover("peso",b.dataset.pdel);toast("Registro apagado");render()});
+  view.querySelectorAll("[data-bdel]").forEach(b=>b.onclick=async()=>{
+    if(!await pergunta("Apagar esta medição da balança?"))return;
+    b.disabled=true;await remover("bio",b.dataset.bdel);toast("Medição apagada");render()});
+
+  const bs=$("#bioSalvar");
+  if(bs)bs.onclick=async()=>{
+    const bruto={};view.querySelectorAll("[data-bio]").forEach(i=>{bruto[i.dataset.bio]=i.value});
+    const dt=($("#bioData")&&$("#bioData").value)||hoje();
+    const {ok,rej}=validaBio(bruto);
+    if(rej.length)return toast("Fora da faixa: "+rej[0]);
+    if(ok.peso==null)return toast("Informe ao menos o peso");
+    /* O id do documento é a data: salvar numa data que já tem medição apaga a
+       antiga sem avisar. Foi assim que o registro de 12/07 se perdeu. */
+    const ja=(await ler("bio")).find(x=>x&&x.data===dt);
+    if(ja&&!await pergunta(fmtD(dt)+" já tem uma medição de "+fmtBio("peso",ja.peso)+
+      " kg. Substituir?","Substituir"))return;
+    bs.disabled=true;bs.textContent="Salvando…";
+    await salvar("bio",dt,Object.assign({data:dt,semana:semana(dt)},ok,{ts:Date.now()}));
+    invalida("bio");bioForm={};bioMsg="";toast("Medição salva");render()}}
+
+/* soma minutos por semana e por tipo — pura, testável */
+function agregaCardio(registros){
+  const por={};
+  (registros||[]).forEach(c=>{
+    if(!c||!c.semana)return;
+    const k=c.semana;
+    if(!por[k])por[k]={total:0,Bike:0,"Tênis":0,Outro:0,n:0};
+    const m=c.min||0, t=COR_TIPO[c.tipo]?c.tipo:"Outro";
+    por[k].total+=m;por[k][t]+=m;por[k].n++});
+  return por}
+
+/* quais semanas o histórico mostra: da 1 até a mais avançada
+   entre a semana corrente e a última com registro — pura, testável */
+function semanasHistorico(por,atual){
+  const max=Math.max(atual||1,...Object.keys(por||{}).map(Number),1);
+  const out=[];for(let w=1;w<=max;w++)out.push(w);return out}
+
+function anel(pct,rotulo,sub){
+  const R=52,C=2*Math.PI*R,off=C*(1-Math.max(0,Math.min(1,pct)));
+  const cor=pct>=1?"var(--ok)":"var(--accent)";
+  return `<svg viewBox="0 0 120 120" width="116" height="116" role="img" aria-label="${esc(rotulo)} da meta">
+    <circle cx="60" cy="60" r="${R}" fill="none" stroke="var(--line)" stroke-width="11"/>
+    <circle cx="60" cy="60" r="${R}" fill="none" stroke="${cor}" stroke-width="11" stroke-linecap="round"
+      stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 60 60)"/>
+    <text x="60" y="58" text-anchor="middle" font-size="27" font-weight="700" fill="var(--ink)">${esc(rotulo)}</text>
+    <text x="60" y="79" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(sub)}</text></svg>`}
+
+function barraMeta(nome,val,meta,cor){
+  const pct=meta?Math.min(1,val/meta):0, ok=meta&&val>=meta;
+  return `<div class="pb"><div class="pb-h"><span class="n">${esc(nome)}</span>
+    <span class="v">${val}${meta?" / "+meta:""} min${ok?' <b style="color:var(--ok)">✓</b>':""}</span></div>
+    <div class="bar"><i style="width:${Math.round(pct*100)}%;background:${ok?"var(--ok)":cor}"></i></div></div>`}
+
+async function viewCardio(){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const cd=await ler("cardio"), s=semana(), sv=semVista(), diasSV=diasDaSemana(sv);
+  const por=agregaCardio(cd);
+  const naSem=cd.filter(c=>c&&diasSV.indexOf(c.data)>=0);
+  const a={total:0,Bike:0,"Tênis":0,Outro:0,n:0};
+  naSem.forEach(c=>{const t=COR_TIPO[c.tipo]?c.tipo:"Outro";
+    a.total+=c.min||0;a[t]+=c.min||0;a.n++});
+  const pct=a.total/META_CARDIO.total;
+
+  const ed=cardioEdit;
+  let h=`<div class="card${ed?" bm":""}">
+    <div class="hint" style="margin:0 0 9px">${ed
+      ? `<b>Editando a sessão de ${fmtD(ed.data)}</b> — altere e salve, ou cancele.`
+      : `Registrar sessão · ${fmtD(hoje())}`}</div>
+    <div class="chips" id="tp">${["Bike","Tênis","Outro"].map(t=>
+      `<button class="chip" data-t="${t}" aria-pressed="${t===cardioTipo}">${esc(t)}</button>`).join("")}</div>
+    <div class="sp"></div>
+    <div class="row" style="gap:8px">
+      <input id="cm" type="text" inputmode="numeric" placeholder="minutos" style="flex:1" value="${ed?esc(ed.min):""}">
+      <button class="btn" id="cs" style="flex:1;margin:0">${ed?"Salvar alteração":"Salvar"}</button></div>
+    <div class="chips" style="margin-top:10px">${ATALHOS_MIN.map(m=>
+      `<button class="chip" data-min="${m}" style="font-size:12.5px;padding:8px 13px">${m}</button>`).join("")}</div>
+    ${ed?'<div class="sp"></div><button class="btn sec sm" id="cCancel">Cancelar edição</button>':""}
+  </div>`;
+
+  const cels={};
+  naSem.forEach(c=>{
+    const e=cels[c.data]||(cels[c.data]={min:0,tipo:c.tipo});
+    e.min+=c.min||0;
+    e.txt=String(e.min);e.cor=COR_TIPO[e.tipo]||COR_TIPO.Outro;
+    e.sub="min"});
+
+  h+=seletorSemana(sv)+`<div class="card">${tiraSemana(sv,cels)}
+    <div class="sp"></div><div class="ringbox">
+    ${anel(pct,Math.round(pct*100)+"%",a.total+" / "+META_CARDIO.total+" min")}
+    <div style="flex:1;min-width:0">
+      ${barraMeta("Bike",a.Bike,META_CARDIO.Bike,COR_TIPO.Bike)}
+      ${barraMeta("Tênis",a["Tênis"],META_CARDIO["Tênis"],COR_TIPO["Tênis"])}
+      ${a.Outro?barraMeta("Outro",a.Outro,0,COR_TIPO.Outro):""}
+    </div></div>
+    <p class="hint">${a.total>=META_CARDIO.total?"Meta da semana batida."
+      :"Faltam "+(META_CARDIO.total-a.total)+" min — cerca de "+Math.ceil((META_CARDIO.total-a.total)/35)+" sessão(ões) de bike."}</p>
+  </div>`;
+
+  const sem=naSem.slice().sort((a2,b)=>a2.data<b.data?1:-1);
+  if(sem.length){
+    h+='<h2>Sessões da semana</h2><div class="card"><table><tr><th>Data</th><th>Tipo</th><th class="r">Min</th><th class="r"></th></tr>';
+    sem.forEach(c=>{const id=idDoc("cardio",c);
+      h+=`<tr><td>${fmtD(c.data)}</td>
+      <td><span style="color:${COR_TIPO[c.tipo]||COR_TIPO.Outro};font-weight:600">${esc(c.tipo)}</span></td>
+      <td class="r" style="font-weight:600">${c.min}</td>
+      <td class="r" style="white-space:nowrap">${id?`
+        <button class="mini" data-ced="${esc(id)}" aria-label="Editar">✎</button>
+        <button class="mini" data-cdel="${esc(id)}" aria-label="Apagar">✕</button>`:""}</td></tr>`});
+    h+='</table><p class="hint">✎ edita · ✕ apaga</p></div>'}
+
+  /* ---- histórico semana a semana ---- */
+  const escala=Math.max(META_CARDIO.total,...Object.values(por).map(x=>x.total));
+  h+=`<h2>Histórico do ciclo</h2><div class="card">
+    <p class="hint" style="margin:0 0 10px">Semana a semana, da 1 até agora. São totais fechados de
+    cada semana — não zeram quando vira a semana.</p>`;
+  for(const w of semanasHistorico(por,s)){
+    const x=por[w]||{total:0,Bike:0,"Tênis":0,Outro:0};
+    h+=`<div class="wk${w===sv?" now":""}" data-sem="${w}" style="cursor:pointer"><span class="lb">S${w}</span>
+      <span class="tk">${["Bike","Tênis","Outro"].map(t=>x[t]
+        ?`<i style="width:${(x[t]/escala*100).toFixed(1)}%;background:${COR_TIPO[t]}"></i>`:"").join("")}</span>
+      <span class="mn" style="color:${x.total>=META_CARDIO.total?"var(--ok)":"var(--muted)"}">${x.total||"—"}</span></div>`}
+  h+=`<div class="lg">${["Bike","Tênis","Outro"].map(t=>
+    `<span><i style="background:${COR_TIPO[t]}"></i>${esc(t)}</span>`).join("")}
+    <span style="margin-left:auto">meta ${META_CARDIO.total} min</span></div></div>`;
+
+  const soma=f=>Object.values(por).reduce((x,y)=>x+f(y),0);
+  h+=`<h2>Acumulado do ciclo</h2><div class="card"><div class="row">
+    <div class="stat" style="flex:1"><div class="v">${soma(y=>y.total)}</div><div class="k">min no ciclo</div></div>
+    <div class="stat" style="flex:1"><div class="v" style="color:${COR_TIPO.Bike}">${soma(y=>y.Bike)}</div><div class="k">de bike</div></div>
+    <div class="stat" style="flex:1"><div class="v" style="color:${COR_TIPO["Tênis"]}">${soma(y=>y["Tênis"])}</div><div class="k">de tênis</div></div>
+    <div class="stat" style="flex:1"><div class="v">${soma(y=>y.n)}</div><div class="k">sessões</div></div>
+  </div></div>`;
+
+  h+='<p class="hint">Meta: 3 sessões de bike (105–120 min) + 1 hora de tênis. Bike nunca na quarta nem antes da musculação.</p>';
+  view.innerHTML=h;
+
+  wireSemana();
+  view.querySelectorAll("#tp .chip").forEach(b=>b.onclick=()=>{cardioTipo=b.dataset.t;
+    view.querySelectorAll("#tp .chip").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"))});
+  view.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{
+    const el=$("#cm");if(el){el.value=b.dataset.min;el.focus()}});
+  view.querySelectorAll("[data-ced]").forEach(b=>b.onclick=()=>{
+    const alvo=cd.find(c=>idDoc("cardio",c)===b.dataset.ced);
+    if(!alvo)return toast("Sessão não encontrada");
+    cardioEdit=Object.assign({},alvo,{_id:b.dataset.ced});
+    cardioTipo=COR_TIPO[alvo.tipo]?alvo.tipo:"Outro";
+    render()});
+  view.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=async()=>{
+    const alvo=cd.find(c=>idDoc("cardio",c)===b.dataset.cdel);
+    if(!await pergunta(`Apagar ${alvo?alvo.tipo+" de "+alvo.min+" min em "+fmtD(alvo.data):"esta sessão"}?`))return;
+    b.disabled=true;
+    await remover("cardio",b.dataset.cdel);
+    if(cardioEdit&&cardioEdit._id===b.dataset.cdel)cardioEdit=null;
+    toast("Sessão apagada");render()});
+  const cc=$("#cCancel");
+  if(cc)cc.onclick=()=>{cardioEdit=null;render()};
+  $("#cs").onclick=async()=>{
+    const m=num($("#cm").value);
+    if(m==null||m<=0||m>400)return toast("Minutos inválidos");
+    $("#cs").disabled=true;
+    if(cardioEdit){
+      /* trocar o tipo muda o id pela convenção: apaga o antigo e grava o novo */
+      const antigo=cardioEdit._id;
+      const novo=cardioEdit.tipo===cardioTipo?antigo
+        :cardioEdit.data+"_"+cardioTipo+"_"+Date.now().toString(36);
+      await salvar("cardio",novo,{data:cardioEdit.data,semana:cardioEdit.semana||semana(cardioEdit.data),
+        tipo:cardioTipo,min:Math.round(m),ts:cardioEdit.ts||Date.now()});
+      if(novo!==antigo)await remover("cardio",antigo);
+      cardioEdit=null;invalida("cardio");toast("Sessão atualizada");return render()}
+    await salvar("cardio",hoje()+"_"+cardioTipo+"_"+Date.now().toString(36),
+      {data:hoje(),semana:s,tipo:cardioTipo,min:Math.round(m),ts:Date.now()});
+    invalida("cardio");toast("Cardio salvo");render()}}
+
+/* ---------- propagação da série 1 (pura, testável) ----------
+   Um campo segue a série 1 enquanto estiver vazio, herdado da sessão
+   anterior, ou preenchido automaticamente. Assim que o usuário digita
+   nele, o `auto` sai e ele deixa de seguir — é o que preserva 12/10/8. */
+function segueSerie1(d){return !d.v||!!d.herdado||!!d.auto}
+function propagar(valor,destinos){
+  return destinos.map(d=>segueSerie1(d)
+    ?{v:valor,herdado:false,auto:true}
+    :{v:d.v,herdado:!!d.herdado,auto:!!d.auto})}
+
+/* ---------- autosave do treino ----------
+   O treino grava sozinho enquanto o usuário preenche, para ele não precisar
+   lembrar de salvar antes de trocar de aba.
+
+   O que decide se o treino conta como FEITO: existir ao menos um valor não
+   zero na tela. É simples assim porque a sessão anterior entra como
+   PLACEHOLDER e não como valor — campo vazio é de fato vazio. Enquanto os
+   campos vinham pré-preenchidos, esta função precisava descontar o que era
+   herdado, senão só abrir a tela marcaria o treino.
+
+   Valor vindo do botão "usar" conta, e deve mesmo: o usuário escolheu repetir
+   a sessão passada. Zero e vazio não contam. */
+function temRegistro(campos){
+  return (campos||[]).some(d=>{const v=num(d&&d.v);return v!=null&&v!==0})}
+
+/* Quais exercícios do documento têm registro, para a nuvem de "salvo" ao lado
+   de cada um. Mesma régua do treino inteiro, aplicada por exercício: valor
+   não zero em alguma série (ou no segundo lado do bi-set) conta; RIR sozinho
+   não, porque RIR sem série não é exercício feito. */
+function exComRegistro(o){
+  const serie=a=>(a||[]).some(x=>x&&[x.r,x.c].some(v=>{
+    const n=num(v);return n!=null&&n!==0}));
+  return ((o&&o.ex)||[]).map(e=>serie(e&&e.sets)||serie(e&&e.sets2))}
+
+/* Lê a tela e monta o documento do treino. Usada pelo autosave E pelo botão
+   Salvar, para os dois gravarem exatamente a mesma coisa. */
+function coletaTreino(t,L){
+  const pega=(i,b)=>{const a=[];for(let k=0;k<t.ex[i].s;k++){
+    const q=f=>{const el=view.querySelector(`input[data-e="${i}"][data-b="${b}"][data-s="${k}"][data-f="${f}"]`);
+      return el?el.value.trim():""};
+    a.push({r:q("r"),c:q("c")})}return a};
+  const ex=t.ex.map((e,i)=>{
+    const campo=(f)=>{const el=view.querySelector(`input[data-e="${i}"][data-f="${f}"]`);
+      return el?el.value.trim():""};
+    const o={nome:e.n,bm:!!e.bm,sets:pega(i,0),rir:campo("rir"),nota:campo("nota")};
+    if(e.bi){o.bi=e.bi.slice();o.sets2=pega(i,1)}
+    return o});
+  const ob=$("#obs");
+  return{data:hoje(),treino:L,semana:semana(),foco:t.foco,ex,
+    obs:ob?ob.value.trim():"",ts:Date.now()}}
+
+/* Os campos numéricos da tela, com a marca de herdado, para temRegistro().
+   Só r, c e rir: observação e nota são texto e não dizem que houve treino. */
+function camposTreino(){
+  return Array.prototype.slice.call(view.querySelectorAll("input"))
+    .filter(o=>{const f=o.dataset?o.dataset.f:null;return f==="r"||f==="c"||f==="rir"})
+    .map(o=>({v:o.value,herdado:o.classList.contains("herdado")}))}
+
+/* Agenda uma gravação e junta as teclas digitadas em rajada numa só.
+   `flushAuto()` força a pendente a sair agora — chamado ao sair da tela,
+   senão o que foi digitado nos últimos instantes se perderia. */
+let autoTimer=null,autoPend=null;
+function agendaAuto(fn){
+  autoPend=fn;clearTimeout(autoTimer);
+  autoTimer=setTimeout(()=>{const f=autoPend;autoPend=null;autoTimer=null;if(f)f()},800)}
+function flushAuto(){
+  if(!autoPend)return;
+  clearTimeout(autoTimer);
+  const f=autoPend;autoPend=null;autoTimer=null;
+  return f()}
+
+/* ---------- histórico ---------- */
+function linhasHist(sets,nome,b){
+  const v=(sets||[]).filter(x=>x&&(x.r||x.c))
+    .map((x,k)=>`S${k+1} <b>${esc(x.r||"—")}${x.c?"×"+esc(x.c):""}</b>`);
+  return (nome?`<div class="hl${b?" b2":""}">${esc(nome)}</div>`:"")+
+    `<div class="hrow">${v.join(" &nbsp;·&nbsp; ")||"—"}</div>`}
+
+async function viewHist(){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const tr=(await ler("treinos")).filter(x=>x&&x.data&&x.treino)
+    .sort((a,b)=>a.data<b.data?1:(a.data>b.data?-1:0));
+  if(histDoc!==null){
+    /* histDoc é uma DATA: a tela mostra o dia inteiro, não só o treino */
+    const dia=histDoc;
+    const cd=await ler("cardio"), pes=await ler("peso"), di=await ler("dieta"), bio=await ler("bio");
+    const treinos=tr.filter(x=>x.data===dia);
+    const cards=cd.filter(c=>c&&c.data===dia).sort((a,b)=>(a.ts||0)-(b.ts||0));
+    const pDia=pes.find(p=>p&&p.data===dia&&p.peso!=null);
+    const dDia=di.find(x=>x&&x.data===dia);
+    const bDia=bio.find(b=>b&&b.data===dia);
+    const temAlgo=treinos.length||cards.length||pDia||dDia||bDia;
+
+    let h=`<div class="card bm"><div style="font-weight:700;font-size:17px">Atividades de ${fmtD(dia)}</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:2px">semana ${semana(dia)} · ${esc(REGIME[semana(dia)-1]||"")}</div></div>`;
+    if(!temAlgo)h+='<p class="hint">Nada registrado neste dia.</p>';
+
+    treinos.forEach(d=>{
+      h+=`<h2>Treino ${esc(d.treino)}</h2>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${esc(d.foco||"")}</div></div>`;
+      (d.ex||[]).forEach(e=>{
+        h+=`<div class="card${e.bm?" bm":""}">
+          <div style="font-weight:600;font-size:14px">${esc(e.nome)}${e.bm?' <span class="tag">BENCHMARK</span>':""}</div>
+          ${linhasHist(e.sets,e.bi?e.bi[0]:null,0)}
+          ${e.sets2?linhasHist(e.sets2,e.bi?e.bi[1]:null,1):""}
+          ${e.rir!==""&&e.rir!=null?`<div style="font-size:12px;color:var(--muted);margin-top:8px">RIR da última série: <b>${esc(e.rir)}</b></div>`:""}
+          ${e.nota?`<div class="notah">${esc(e.nota)}</div>`:""}
+        </div>`});
+      if(d.obs)h+=`<div class="card"><div class="hint" style="margin:0">Observações: ${esc(d.obs)}</div></div>`;
+    });
+
+    if(cards.length){
+      h+=`<h2>Cardio</h2><div class="card"><table>
+        <tr><th>Atividade</th><th class="r">Minutos</th></tr>`;
+      cards.forEach(c=>{h+=`<tr><td><span style="color:${COR_TIPO[c.tipo]||COR_TIPO.Outro};font-weight:600">${esc(c.tipo)}</span></td>
+        <td class="r" style="font-weight:600">${c.min} min</td></tr>`});
+      h+=`<tr><td style="font-weight:600">Total</td><td class="r" style="font-weight:700">${
+        cards.reduce((a,c)=>a+(c.min||0),0)} min</td></tr></table></div>`}
+
+    if(pDia||bDia){
+      h+=`<h2>Corpo</h2><div class="card"><table>`;
+      if(pDia)h+=`<tr><td>Peso</td><td class="r" style="font-weight:600">${pDia.peso.toFixed(1)} kg</td></tr>`;
+      if(bDia){
+        if(bDia.gordura!=null)h+=`<tr><td>Massa gorda</td><td class="r" style="font-weight:600">${fmtBio("gordura",bDia.gordura)} kg</td></tr>`;
+        if(bDia.bf!=null)h+=`<tr><td>Taxa de gordura</td><td class="r" style="font-weight:600">${fmtBio("bf",bDia.bf)}%</td></tr>`;
+        if(bDia.proteica!=null)h+=`<tr><td>Massa proteica</td><td class="r" style="font-weight:600">${fmtBio("proteica",bDia.proteica)} kg</td></tr>`}
+      h+=`</table></div>`}
+
+    if(dDia){
+      const r=resumoDieta(dDia);
+      const xk=(dDia.extras||[]).reduce((a,e)=>a+(e.k||0),0);
+      h+=`<h2>Dieta</h2><div class="card"><div class="row">
+        <div class="stat" style="flex:1"><div class="v" style="color:${r?r.cor:"inherit"}">${r?r.txt:"—"}</div><div class="k">conforme</div></div>
+        <div class="stat" style="flex:1"><div class="v">${xk?"+"+xk:"0"}</div><div class="k">kcal extras</div></div>
+        <div class="stat" style="flex:1"><div class="v" style="font-size:15px;padding-top:5px">${dDia.janela?"✓":"—"}</div><div class="k">janela</div></div>
+      </div>`;
+      (dDia.ref||[]).forEach((x,i)=>{if(x&&x.status==="dif"&&x.obs)
+        h+=`<div class="notah">${esc(DIETA.ref[i]?DIETA.ref[i].h:"")} — ${esc(x.obs)}</div>`});
+      (dDia.extras||[]).forEach(e=>{h+=`<div class="xitem"><span>${esc(e.n)}</span>
+        <span style="color:var(--muted);font-weight:600">${e.k} kcal</span></div>`});
+      h+=`</div>`}
+
+    h+='<button class="btn sec sm" id="hvolta">Voltar à lista</button>';
+    view.innerHTML=h;
+    $("#hvolta").onclick=()=>{histDoc=null;render()};
+    return}
+  const lista=histFiltro?tr.filter(x=>x.treino===histFiltro):tr;
+  let h=`<div class="chips" style="margin-bottom:13px">
+    <button class="chip" data-hf="" aria-pressed="${histFiltro===""}">Todos</button>
+    ${"ABCD".split("").map(L=>`<button class="chip" data-hf="${L}" aria-pressed="${histFiltro===L}">${L}</button>`).join("")}</div>`;
+  if(!lista.length)h+='<p class="hint">Nenhuma sessão registrada ainda.</p>';
+  lista.forEach(d=>{
+    const bms=(d.ex||[]).filter(e=>e.bm).map(e=>{
+      const s=(e.sets||[]).filter(x=>x&&x.r)[0];
+      return s?s.r+(s.c?"×"+s.c:""):null}).filter(Boolean);
+    h+=`<button class="pick" data-hd="${esc(d.data)}" style="width:100%;margin-bottom:10px">
+      <div class="row"><div><div class="l" style="font-size:16px">Treino ${esc(d.treino)}</div>
+        <div class="d">${fmtD(d.data)} · semana ${d.semana||"—"}</div></div>
+        <div style="font-size:11.5px;color:var(--muted);text-align:right;line-height:1.5">${esc(bms.join("<br>")).replace(/&lt;br&gt;/g,"<br>")}</div>
+      </div></button>`});
+  view.innerHTML=h;
+  view.querySelectorAll("[data-hf]").forEach(b=>b.onclick=()=>{histFiltro=b.dataset.hf;render()});
+  view.querySelectorAll("[data-hd]").forEach(b=>b.onclick=()=>{histDoc=b.dataset.hd;render()})}
+
+/* ---------- dieta ---------- */
+/* cor e rótulo de um dia de dieta na tira da semana — pura, testável */
+function resumoDieta(doc){
+  const ref=(doc&&doc.ref)||[];
+  const ok=ref.filter(r=>r&&r.status==="ok").length;
+  const marc=ref.filter(r=>r&&r.status).length;
+  if(!marc)return null;
+  const cor=ok>=4?"var(--ok)":ok>=2?"#EF9F27":"#E24B4A";
+  return{ok,marc,cor,txt:ok+"/4"}}
+
+const diaDieta=()=>dietaDia||hoje();
+
+/* ---------- opção 1 / opção 2 do dia ----------
+   Com DIETA.opcao2.fds, o fim de semana abre na opção 2 e o dia útil na 1: o
+   padrão acerta a maioria dos dias sem nenhum toque, e os que fogem à regra
+   se troca na mão. Sem opção 2 no plano, é sempre 1. */
+function opcaoPadrao(iso){
+  if(!DIETA.opcao2||!DIETA.opcao2.fds)return 1;
+  const dow=new Date(iso+"T12:00:00Z").getUTCDay();   // 0 domingo, 6 sábado
+  return (dow===0||dow===6)?2:1}
+
+/** As refeições do dia conforme a opção escolhida. Mesma ordem e mesmo
+ *  tamanho de DIETA.ref, para os índices de `doc.ref` continuarem valendo. */
+function refDoDia(opcao){
+  if(opcao!==2||!DIETA.opcao2)return DIETA.ref;
+  const mapa=Object.fromEntries(DIETA.opcao2.troca.map(t=>[t.h,t]));
+  return DIETA.ref.map(r=>{const t=mapa[r.h];
+    return t?{...r,i:t.i,k:t.k,p:t.p}:r})}
+
+/** Índices das refeições que a troca altera E que já estão marcadas.
+ *  Trocar com elas marcadas faria o registro mentir: o "conforme" ficaria
+ *  apontando para um texto de refeição que mudou embaixo dele. */
+function marcasAfetadas(doc){
+  if(!DIETA.opcao2)return [];
+  const horas=DIETA.opcao2.troca.map(t=>t.h);
+  return (doc&&doc.ref||[]).map((r,i)=>
+    (r&&r.status&&horas.includes(r.h))?i:-1).filter(i=>i>=0)}
+
+async function carregarDieta(){
+  const alvo=diaDieta();
+  if(dietaDoc&&dietaDoc.data===alvo)return dietaDoc;
+  const all=await ler("dieta"), d=all.find(x=>x&&x.data===alvo);
+  /* `opcao` é campo novo: documento antigo não tem, e cai no padrão do dia
+     da semana. Gravar qual opção foi seguida é o que permite ler o histórico
+     depois e saber se o almoço daquele dia foi de 120 g ou de 200 g. */
+  dietaDoc=d?{data:d.data,semana:d.semana||semana(alvo),janela:!!d.janela,
+      opcao:d.opcao===2?2:(d.opcao===1?1:opcaoPadrao(d.data)),
+      ref:DIETA.ref.map((r,i)=>({h:r.h,status:(d.ref&&d.ref[i]&&d.ref[i].status)||null,
+        obs:(d.ref&&d.ref[i]&&d.ref[i].obs)||""})),extras:(d.extras||[]).slice()}
+    :{data:alvo,semana:semana(alvo),janela:false,opcao:opcaoPadrao(alvo),
+      ref:DIETA.ref.map(r=>({h:r.h,status:null,obs:""})),extras:[]};
+  return dietaDoc}
+function salvaDieta(){
+  clearTimeout(saveT);
+  const e=$("#dSave");if(e)e.textContent="salvando…";
+  saveT=setTimeout(async()=>{
+    await salvar("dieta",dietaDoc.data,Object.assign({},dietaDoc,{ts:Date.now()}));
+    invalida("dieta");const x=$("#dSave");
+    if(x){x.textContent="✓ salvo";setTimeout(()=>{const y=$("#dSave");if(y&&y.textContent==="✓ salvo")y.textContent=""},1800)}},700)}
+
+/* A opção 2 é a MESMA dieta com duas refeições trocadas. Mostro só o que
+   muda, e o total recalculado, para deixar claro que as duas se equivalem —
+   não são dietas diferentes, são dois caminhos para o mesmo lugar. */
+function htmlOpcao2(){
+  const o=DIETA.opcao2;
+  if(!o)return "";
+  const mapa=Object.fromEntries(o.troca.map(t=>[t.h,t]));
+  const total=DIETA.ref.reduce((a,r)=>{
+    const t=mapa[r.h]||r;return{k:a.k+t.k,p:a.p+t.p}},{k:0,p:0});
+  let h=`<h2>${esc(o.rot)}</h2><div class="card">
+    <div class="hint" style="margin:0 0 10px">${esc(o.quando)}. Troque as
+    <b>duas</b> refeições juntas${o.porque?": "+esc(o.porque):""}.</div>`;
+  o.troca.forEach(t=>{
+    const orig=DIETA.ref.find(r=>r.h===t.h);
+    h+=`<div style="padding:9px 0;border-bottom:1px solid var(--line)">
+      <div class="row"><span class="hora">${t.h}</span>
+        <span style="font-size:11.5px;color:var(--muted)">${t.k} kcal · ${t.p} g P</span></div>
+      <div style="font-size:13.5px;line-height:1.5;margin-top:3px">${esc(t.i)}</div>
+      <div class="hint" style="margin:3px 0 0">no lugar de: ${esc(orig?orig.i:"")}</div></div>`});
+  h+=`<div class="row" style="padding-top:10px"><b style="font-size:14px">Total do dia · opção 2</b>
+      <b style="font-size:14px">${fmtMil(total.k)} kcal · ${total.p} g P</b></div></div>`;
+  return h}
+
+function htmlPlano(s,reg,alvo){
+  let h=`${DIETA.janela?`<div class="banner"><b>Janela ${esc(DIETA.janela)}</b>${
+    DIETA.protocolo?" · "+esc(DIETA.protocolo):""}. Fora dela: só água, café e chá sem açúcar.</div>`:""}
+  <div class="card"><div class="row">
+    <div class="stat" style="flex:1"><div class="v">${alvo}</div><div class="k">kcal · semana ${s}</div></div>
+    <div class="stat" style="flex:1"><div class="v">${DIETA.ref.reduce((a,r)=>a+r.p,0)}</div><div class="k">g proteína</div></div>
+    <div class="stat" style="flex:1"><div class="v" style="font-size:14px;padding-top:6px">${reg}</div><div class="k">regime</div></div>
+  </div></div>`;
+  const trocadas=DIETA.opcao2?DIETA.opcao2.troca.map(t=>t.h):[];
+  DIETA.ref.forEach(r=>{h+=`<div class="card">
+    <div class="row"><span class="hora">${r.h}</span>
+      <span style="font-size:11.5px;color:var(--muted)">${r.k} kcal · ${r.p} g P</span></div>
+    <div style="font-weight:600;font-size:14.5px;margin:4px 0 4px">${esc(r.n)}${
+      trocadas.includes(r.h)?' <span class="tag">OPÇÃO 1</span>':""}</div>
+    <div style="font-size:13.5px;color:var(--muted);line-height:1.5">${esc(r.i)}</div></div>`});
+  const t1=DIETA.ref.reduce((a,r)=>({k:a.k+r.k,p:a.p+r.p}),{k:0,p:0});
+  h+=`<div class="card" style="background:var(--accent-bg);border-color:var(--accent)">
+    <div class="row"><b style="font-size:14px">Total do dia · opção 1</b>
+      <b style="font-size:14px">${fmtMil(t1.k)} kcal · ${t1.p} g P</b></div></div>`;
+  h+=htmlOpcao2();
+  /* Quais semanas são de manutenção sai do REGIME, e o alvo sai de DIETA.kcal.
+     Escritos à mão, os dois deixavam a tela mentir assim que o cronograma
+     mudasse — e um teste exige que nenhum dos dois apareça fora da constante. */
+  const semManut=REGIME.map((r,i)=>r==="Manutenção"?i+1:0).filter(Boolean);
+  if(semManut.length)
+  h+=`<h2>${semManut.length>1?"Semanas":"Semana"} ${listaPt(semManut)} · manutenção</h2>
+    <div class="card${reg==="Manutenção"?" bm":""}">
+    <div class="hint" style="margin:0 0 8px">${DIETA.manutRot?esc(DIETA.manutRot)+". ":""}Sobe para ${
+      fmtMil(DIETA.kcal["Manutenção"])} kcal${reg==="Manutenção"?" — <b>é esta semana</b>":""}:</div>
+    ${DIETA.manut.map(m=>`<div style="font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--line)">${esc(m)}</div>`).join("")}</div>`;
+  h+=`<h2>Trocas de carboidrato</h2><div class="card">
+    <div class="hint" style="margin:0 0 8px">Equivalentes a ~50 g de carboidrato. Sempre o peso <b>já cozido</b>.</div>
+    <table>${DIETA.equiv.map(e=>`<tr><td>${esc(e[0])}</td><td class="r" style="font-weight:600">${esc(e[1])}</td></tr>`).join("")}</table>
+    ${(DIETA.notasEquiv||[]).map(n=>`<p class="hint">${n}</p>`).join("")}</div>`;
+  h+=`<h2>Protocolo de evento</h2><div class="card">
+    ${DIETA.regras.map((r,i)=>`<div style="display:flex;gap:9px;padding:7px 0;${i<DIETA.regras.length-1?"border-bottom:1px solid var(--line)":""}">
+      <b style="color:var(--accent);flex:0 0 auto">${i+1}.</b><span style="font-size:13.5px;line-height:1.45">${esc(r)}</span></div>`).join("")}</div>`;
+  return h}
+
+function htmlDia(d,s,reg,alvo,todas){
+  const ok=d.ref.filter(r=>r.status==="ok").length, marc=d.ref.filter(r=>r.status).length;
+  const xk=d.extras.reduce((a,x)=>a+(x.k||0),0);
+  const ehHoje=d.data===hoje();
+  let h="";
+  if(!ehHoje)h=`<div class="banner"><b>Editando ${fmtD(d.data)}</b> — não é hoje.
+    <button class="chip" id="voltaHoje" style="margin-left:8px;font-size:12px;padding:6px 11px">Ir para hoje</button></div>`;
+  /* Janela e opção 2 são opcionais no plano: sem elas, o cartão inteiro some
+     em vez de mostrar "Janela undefined" ou dois chips sem rótulo. */
+  if(DIETA.janela)
+  h+=`<div class="card"><div class="row">
+    <div style="flex:1"><div style="font-weight:600;font-size:14px">Janela ${esc(DIETA.janela)}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">Primeira e última refeição no horário</div></div>
+    <button class="chip" id="jan" aria-pressed="${d.janela}">${d.janela?"✓ Sim":"Não"}</button></div></div>`;
+  const op=d.opcao===2?2:1;
+  if(DIETA.opcao2)
+  h+=`<div class="card"><div style="font-weight:600;font-size:14px">Onde você almoça</div>
+    <div style="font-size:12px;color:var(--muted);margin:2px 0 10px">
+      Muda o almoço e o lanche. O resto do dia é igual.</div>
+    <div class="chips">
+      <button class="chip" data-op="1" aria-pressed="${op===1}" style="flex:1">${esc(DIETA.opcao2.chip1)}</button>
+      <button class="chip" data-op="2" aria-pressed="${op===2}" style="flex:1">${esc(DIETA.opcao2.chip2)}</button>
+    </div></div>`;
+  refDoDia(op).forEach((r,i)=>{
+    const st=d.ref[i].status;
+    h+=`<div class="card ref ${st||""}">
+      <div class="row"><span class="hora">${r.h}</span>
+        <span style="font-size:11.5px;color:var(--muted)">${r.k} kcal · ${r.p} g P</span></div>
+      <div style="font-weight:600;font-size:14px;margin:3px 0 3px">${esc(r.n)}</div>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.45">${esc(r.i)}</div>
+      <div class="st">
+        <button class="v" data-r="${i}" data-v="ok" aria-pressed="${st==="ok"}">Conforme</button>
+        <button class="a" data-r="${i}" data-v="dif" aria-pressed="${st==="dif"}">Diferente</button>
+        <button class="c" data-r="${i}" data-v="pulei" aria-pressed="${st==="pulei"}">Pulei</button></div>
+      ${st==="dif"?`<input type="text" data-obs="${i}" style="text-align:left;padding:11px;margin-top:9px"
+        placeholder="O que você comeu?" value="${esc(d.ref[i].obs||"")}">`:""}</div>`});
+  h+=`<h2>Extras do dia</h2><div class="card">
+    <div class="hint" style="margin:0 0 9px">Tudo que entrou fora das 4 refeições.</div>
+    <div class="chips">${DIETA.extras.map((x,i)=>
+      `<button class="chip" data-x="${i}" style="font-size:12px;padding:8px 12px">+ ${esc(x[0])}</button>`).join("")}</div>`;
+  if(d.extras.length){h+='<div style="margin-top:13px">';
+    d.extras.forEach((x,i)=>{h+=`<div class="xitem"><span>${esc(x.n)}</span>
+      <span style="color:var(--muted);font-weight:600;white-space:nowrap">${x.k} kcal
+      <button data-del="${i}" aria-label="remover">✕</button></span></div>`});
+    h+='</div>'}
+  h+=`<div class="sp"></div><button class="btn sec sm" id="xout">+ Outro item</button></div>`;
+  const tot=alvo+xk;
+  h+=`<h2>Fechamento do dia <span id="dSave" style="font-size:11px;color:var(--ok);font-weight:600"></span></h2>
+    <div class="card"><div class="row">
+      <div class="stat" style="flex:1"><div class="v" style="color:${ok===DIETA.ref.length?"var(--ok)":"inherit"}">${ok}<span style="font-size:14px;color:var(--muted)">/${DIETA.ref.length}</span></div><div class="k">conforme</div></div>
+      <div class="stat" style="flex:1"><div class="v" style="color:${xk>0?"var(--accent)":"var(--ok)"}">${xk?"+"+xk:"0"}</div><div class="k">kcal extras</div></div>
+      <div class="stat" style="flex:1"><div class="v">${tot}</div><div class="k">estimado</div></div>
+    </div><div class="bar"><i style="width:${Math.round(marc/4*100)}%"></i></div>
+    <p class="hint">${marc<4?"Faltam "+(4-marc)+" refeição(ões) para marcar.":"Dia completo."} Alvo da semana ${s}: ${alvo} kcal (${reg}).</p></div>`;
+  const sv=semVista(), diasSV=diasDaSemana(sv);
+  /* o dia aberto pode ter edições ainda não gravadas: ele prevalece */
+  const docs=todas.filter(x=>x&&diasSV.indexOf(x.data)>=0&&x.data!==d.data);
+  if(diasSV.indexOf(d.data)>=0)docs.push(d);
+  const cels={};
+  docs.forEach(x=>{const r=resumoDieta(x);
+    if(r)cels[x.data]={txt:r.txt,cor:r.cor,click:x.data,
+      sub:(x.extras||[]).length?"+"+(x.extras||[]).reduce((b,e)=>b+(e.k||0),0):""}});
+  const tOk=docs.reduce((a,x)=>a+(x.ref||[]).filter(r=>r&&r.status==="ok").length,0);
+  const tM=docs.reduce((a,x)=>a+(x.ref||[]).filter(r=>r&&r.status).length,0);
+  const tX=docs.reduce((a,x)=>a+(x.extras||[]).reduce((b,e)=>b+(e.k||0),0),0);
+  const tJ=docs.filter(x=>x.janela).length;
+  h+=seletorSemana(sv)+`<div class="card">${tiraSemana(sv,cels)}
+    <div class="lg"><span><i style="background:var(--ok)"></i>4/4</span>
+      <span><i style="background:#EF9F27"></i>2 ou 3</span>
+      <span><i style="background:#E24B4A"></i>0 ou 1</span>
+      <span style="margin-left:auto">+kcal = extras</span></div>
+    <div class="sp"></div><div class="row">
+      <div class="stat" style="flex:1"><div class="v">${tM?Math.round(tOk/tM*100):0}<span style="font-size:14px;color:var(--muted)">%</span></div><div class="k">conforme o plano</div></div>
+      <div class="stat" style="flex:1"><div class="v" style="color:${tX>1500?"var(--accent)":"inherit"}">${tX}</div><div class="k">kcal extras</div></div>
+      <div class="stat" style="flex:1"><div class="v">${tJ}<span style="font-size:14px;color:var(--muted)">/${docs.length||7}</span></div><div class="k">dias na janela</div></div>
+    </div><p class="hint">Toque num dia para abrir e editar. Na Fase 1, o que derrubou o resultado foram
+    os extras do fim de semana, não os dias úteis — o número do meio é o que vale olhar na sexta.</p></div>`;
+  return h}
+
+function wireDia(){
+  const d=dietaDoc, j=$("#jan");
+  view.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{
+    dietaDia=b.dataset.abre;dietaDoc=null;dietaSub="dia";render()});
+  const vh=$("#voltaHoje");
+  if(vh)vh.onclick=()=>{dietaDia=null;dietaDoc=null;semanaVista=semana();render()};
+  if(j)j.onclick=()=>{d.janela=!d.janela;salvaDieta();render()};
+  view.querySelectorAll("[data-op]").forEach(b=>b.onclick=async()=>{
+    const nova=Number(b.dataset.op);
+    if(nova===(d.opcao===2?2:1))return;
+    const afetadas=marcasAfetadas(d);
+    if(afetadas.length){
+      /* As marcas apontam para um texto de refeição que vai mudar embaixo
+         delas. Manter seria gravar "conforme" para um prato que não é o que
+         ele comeu. */
+      const q=afetadas.length===1?"1 refeição já marcada volta":"2 refeições já marcadas voltam";
+      if(!await pergunta(`Trocar para a opção ${nova}? ${q} a não marcada, porque o prato muda.`,"Trocar"))return;
+      afetadas.forEach(i=>{d.ref[i].status=null;d.ref[i].obs=""})}
+    d.opcao=nova;salvaDieta();render()});
+  view.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.r, v=b.dataset.v;
+    d.ref[i].status=d.ref[i].status===v?null:v;
+    if(d.ref[i].status!=="dif")d.ref[i].obs="";
+    salvaDieta();render()});
+  view.querySelectorAll("[data-obs]").forEach(inp=>inp.addEventListener("input",()=>{
+    d.ref[+inp.dataset.obs].obs=inp.value;salvaDieta()}));
+  view.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{
+    const x=DIETA.extras[+b.dataset.x];d.extras.push({n:x[0],k:x[1]});salvaDieta();render()});
+  view.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+    d.extras.splice(+b.dataset.del,1);salvaDieta();render()});
+  const xo=$("#xout");
+  if(xo)xo.onclick=async()=>{
+    const r=await pedeDados("Fora do plano",[
+      {id:"n",rot:"O que foi",ph:"O que foi?"},
+      {id:"k",rot:"Calorias",ph:"Quantas kcal, aproximadamente?",modo:"numeric"}]);
+    if(!r||!r.n.trim())return;
+    const k=num(r.k);
+    if(k==null||k<=0||k>5000)return toast("Valor inválido");
+    d.extras.push({n:r.n.trim().slice(0,40),k:Math.round(k)});salvaDieta();render()}}
+
+async function viewDieta(){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const s=semana(), reg=REGIME[s-1], alvo=DIETA.kcal[reg];
+  let h=`<div class="chips" style="margin-bottom:13px">
+    <button class="chip" data-sub="plano" aria-pressed="${dietaSub==="plano"}" style="flex:1">Plano</button>
+    <button class="chip" data-sub="dia" aria-pressed="${dietaSub==="dia"}" style="flex:1">${
+      diaDieta()===hoje()?"Hoje":"Dia"} · ${fmtD(diaDieta())}</button></div>`;
+  h+=dietaSub==="plano"?htmlPlano(s,reg,alvo):htmlDia(await carregarDieta(),s,reg,alvo,await ler("dieta"));
+  view.innerHTML=h;
+  view.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{dietaSub=b.dataset.sub;render()});
+  wireSemana();
+  if(dietaSub==="dia")wireDia()}
+
+async function viewDados(){
+  view.innerHTML='<p class="hint">Carregando…</p>';
+  const tr=await ler("treinos"), pes=await ler("peso"), cd=await ler("cardio"), di=await ler("dieta");
+  let h=`<div class="banner">Os dados ficam salvos aqui entre as sessões. Quando quiser,
+    peça ao Claude para <b>atualizar a planilha</b> — ele lê este app direto, você não precisa exportar nada.</div>`;
+  h+=`<div class="card"><div class="row">
+    <div class="stat" style="flex:1"><div class="v">${tr.length}</div><div class="k">treinos</div></div>
+    <div class="stat" style="flex:1"><div class="v">${pes.length}</div><div class="k">pesagens</div></div>
+    <div class="stat" style="flex:1"><div class="v">${cd.length}</div><div class="k">cardios</div></div>
+    <div class="stat" style="flex:1"><div class="v">${di.length}</div><div class="k">dias de dieta</div></div>
+  </div></div>`;
+  h+='<h2>Benchmarks</h2><div class="card"><table><tr><th>Exercício</th><th class="r">Alvo</th><th class="r">Último</th></tr>';
+  for(const L of LETRAS){
+    const ult=tr.filter(x=>x&&x.treino===L).sort((a,b)=>a.data<b.data?1:-1)[0];
+    TREINOS[L].ex.forEach((e,i)=>{if(!e.bm)return;
+      const r=ult&&ult.ex&&ult.ex[i]?ult.ex[i]:null;
+      const melhor=r&&r.sets?r.sets.filter(x=>x&&x.r).map(x=>x.r+(x.c?"×"+x.c:"")).join(" · "):"—";
+      h+=`<tr><td style="font-weight:600;font-size:12px">${esc(e.n)}</td>
+        <td class="r" style="color:var(--muted);font-size:11.5px">${esc(e.alvo||"")}</td>
+        <td class="r" style="font-size:11.5px">${esc(melhor.split(" · ")[0]||"—")}</td></tr>`})}
+  h+='</table></div>';
+  const porSem={};tr.forEach(t=>{if(t&&t.semana)(porSem[t.semana]=porSem[t.semana]||[]).push(t.treino)});
+  if(Object.keys(porSem).length){
+    h+='<h2>Treinos por semana</h2><div class="card"><table><tr><th>Semana</th><th>Regime</th><th class="r">Feitos</th></tr>';
+    Object.keys(porSem).sort((a,b)=>b-a).forEach(k=>{
+      h+=`<tr><td>${k}</td><td style="color:var(--muted);font-size:12px">${REGIME[k-1]||""}</td>
+        <td class="r" style="font-weight:600">${porSem[k].sort().join(" ")}</td></tr>`});
+    h+='</table></div>'}
+  h+='<div class="sp"></div><button class="btn sec sm" id="vh">📋 Ver histórico completo</button>';
+  h+='<div class="sp"></div><button class="btn sec sm" id="cp">Copiar resumo em texto</button>';
+  h+=`<p class="hint">Armazenamento: ${DB?"banco do app (sincronizado)":"local neste aparelho"}.</p>`;
+  view.innerHTML=h;
+  $("#vh").onclick=()=>{histFiltro="";render()};
+  $("#cp").onclick=()=>{
+    let t=CICLO.nome.toUpperCase()+" — dados\n\nTREINOS\n";
+    tr.sort((a,b)=>a.data<b.data?1:-1).forEach(x=>{
+      t+=`\n${x.data} · Treino ${x.treino} · semana ${x.semana}\n`;
+      (x.ex||[]).forEach(e=>{
+        const fmt=a=>(a||[]).filter(y=>y&&y.r).map(y=>y.r+(y.c?"x"+y.c:"")).join(" / ")||"—";
+        if(e.sets2){t+=`  ${e.bi?e.bi[0]:e.nome+" (1)"}: ${fmt(e.sets)}\n`;
+          t+=`  ${e.bi?e.bi[1]:e.nome+" (2)"}: ${fmt(e.sets2)}${e.rir!==""&&e.rir!=null?"  RIR "+e.rir:""}\n`}
+        else t+=`  ${e.nome}: ${fmt(e.sets)}${e.rir!==""&&e.rir!=null?"  RIR "+e.rir:""}\n`});
+      if(x.obs)t+=`  obs: ${x.obs}\n`});
+    t+="\nPESO\n";pes.sort((a,b)=>a.data<b.data?1:-1).forEach(p=>{t+=`${p.data}: ${p.peso}\n`});
+    t+="\nCARDIO\n";cd.sort((a,b)=>a.data<b.data?1:-1).forEach(c=>{t+=`${c.data}: ${c.tipo} ${c.min} min\n`});
+    t+="\nDIETA\n";di.sort((a,b)=>a.data<b.data?1:-1).forEach(x=>{
+      const ok=(x.ref||[]).filter(r=>r.status==="ok").length;
+      const xk=(x.extras||[]).reduce((a,e)=>a+(e.k||0),0);
+      t+=`${x.data}: ${ok}/4 conforme · janela ${x.janela?"ok":"nao"} · extras ${xk} kcal\n`;
+      (x.ref||[]).forEach((r,i)=>{if(r.status==="dif"&&r.obs)t+=`   ${DIETA.ref[i].h} diferente: ${r.obs}\n`});
+      (x.extras||[]).forEach(e=>{t+=`   extra: ${e.n} (${e.k})\n`})});
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject())
+      .then(()=>toast("Resumo copiado")).catch(()=>{
+        const w=window.open("","_blank");if(w){w.document.write("<pre>"+esc(t)+"</pre>")}else toast("Não foi possível copiar")})}}
+
+/* Altura do corpo. O CSS deixa 100%, que é o certo DENTRO de um iframe — é
+   assim que o app roda no Claude — porque segue a caixa que o hospedeiro deu
+   e não incha quando a barra dele recolhe. Em aba própria 100% seria a
+   viewport GRANDE do iOS, maior que a visível, e a navbar ficaria recortada:
+   só nesse caso trocamos por dvh, ou por innerHeight se o navegador for
+   antigo demais para dvh (iOS até 15.3). */
+if(window.self===window.top){
+  if(window.CSS&&CSS.supports&&CSS.supports("height","100dvh")){
+    document.body.style.height="100dvh"}
+  else{
+    const alturaReal=()=>{document.body.style.height=window.innerHeight+"px"};
+    addEventListener("resize",alturaReal);
+    addEventListener("orientationchange",alturaReal);
+    alturaReal()}}
+
+/* ---------- virada de dia ----------
+   O app do Claude só SUSPENDE o webview: ele volta dias depois com o estado
+   em memória de quando foi deixado. `semanaVista`, o dia da dieta e os caches
+   de leitura ficam congelados na data antiga, e o app reabre mostrando a
+   semana que passou — foi o que aconteceu na virada da semana 1 para a 2, nas
+   quatro abas de uma vez. A única saída era desmontar o webview na mão
+   (setas → chat → voltar), que é demais para pedir de quem só quer marcar o
+   treino. Agora, ao voltar para a frente, se o dia mudou a navegação volta
+   para o estado de app recém-aberto e os caches caem. */
+document.title="Treino · "+CICLO.nome;
+let diaRender=hoje();
+function viraDia(){
+  if(hoje()===diaRender)return false;
+  diaRender=hoje();
+  /* A pendente do autosave seria datada de HOJE por coletaTreino(), e o que
+     está na tela é de ontem: descarto em vez de misdatar o treino. */
+  clearTimeout(autoTimer);autoTimer=null;autoPend=null;
+  semanaVista=null;treinoAberto=null;histFiltro=null;histDoc=null;
+  cardioEdit=null;dietaSub="plano";dietaDia=null;dietaDoc=null;
+  cache={};
+  if(fechaPergunta)fechaPergunta(false);
+  return true}
+addEventListener("visibilitychange",()=>{if(!document.hidden&&viraDia())render()});
+addEventListener("focus",()=>{if(viraDia())render()});
+
+render();
+claude.use("db").then(d=>{if(d){DB=d;cache={};render()}}).catch(()=>{});
+</script>
+</body>
+</html>

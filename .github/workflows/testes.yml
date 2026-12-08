@@ -1,0 +1,26 @@
+name: Testes
+
+# O app não tem dependências: não existe `npm install` aqui de propósito.
+# Se um dia aparecer um `npm ci` neste arquivo, alguma dependência entrou
+# e a regra de ouro nº 4 do CLAUDE.md foi quebrada.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    name: node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['18', '20', '22']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Rodar a suíte
+        run: npm test
