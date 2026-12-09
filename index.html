@@ -162,7 +162,11 @@ display:flex;flex-direction:column;align-items:center;justify-content:center;gap
 /* Linha de cima reservada mesmo vazia: assim a sigla do cardio cai na mesma
    altura no dia que teve musculação e no dia que não teve. */
 .tira .bx .t1{min-height:17px;line-height:17px}
-.tira .bx .s{font-size:9px;font-weight:600;opacity:.9;letter-spacing:.5px}
+.tira .bx .s{font-size:9px;font-weight:600;opacity:.9;letter-spacing:.5px;display:flex;gap:2px}
+/* Pastilha da sigla do cardio: fundo claro fixo com a letra na cor do tipo.
+   A cor do tipo direto sobre a célula laranja do treino não se lê. */
+.tira .bx .s .sg{font-style:normal;font-weight:800;letter-spacing:0;
+background:rgba(255,255,255,.93);border-radius:4px;min-width:11px;padding:0 2.5px;line-height:12px}
 .tira .bx .vz{opacity:.3;font-weight:400}
 .tira .bx small{font-size:11px;font-weight:700}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -518,6 +522,17 @@ function seletorSemana(sem){
   </div>`}
 
 /* cels: { "AAAA-MM-DD": {txt, sub, cor, click} } */
+/* `sub` aceita duas formas: texto solto, como a dieta e o peso usam, ou uma
+   lista de siglas com cor — [{t:"B",c:"#2563EB"}] — para o cardio. A sigla
+   colorida vira uma pastilha de fundo claro: a letra na cor do tipo direto
+   sobre a célula preenchida não teria contraste. */
+function subTira(sub){
+  if(!sub)return"";
+  if(!Array.isArray(sub))return`<span class="s">${esc(sub)}</span>`;
+  if(!sub.length)return"";
+  return`<span class="s">${sub.map(x=>
+    `<i class="sg" style="color:${esc(x.c)}">${esc(x.t)}</i>`).join("")}</span>`}
+
 function tiraSemana(sem,cels){
   const hj=hoje();
   return `<div class="tira">${diasDaSemana(sem).map((d,i)=>{
@@ -526,8 +541,8 @@ function tiraSemana(sem,cels){
       <div class="dn">${DIAS_LETRA[i]}</div>
       <button class="bx${c.cor?" on":""}${d===hj?" hj":""}" data-dia="${d}"${c.click?` data-abre="${esc(c.click)}"`:""}
         ${c.cor?`style="background:${c.cor};border-color:${c.cor}"`:""}>
-        ${!c.txt&&!c.sub?'<span class="vz">·</span>':`<span class="t1">${esc(c.txt||"")}</span>`}
-        ${c.sub?`<span class="s">${esc(c.sub)}</span>`:""}
+        ${!c.txt&&!(c.sub&&c.sub.length!==0)?'<span class="vz">·</span>':`<span class="t1">${esc(c.txt||"")}</span>`}
+        ${subTira(c.sub)}
       </button></div>`}).join("")}</div>`}
 
 function wireSemana(){
@@ -734,7 +749,8 @@ async function viewHome(){
     const sg=siglaCardio(c);
     const e=cels[c.data]||(cels[c.data]={txt:"",cor:COR_TIPO[c.tipo]||COR_TIPO.Outro,click:c.data});
     /* duas sessões de bike no mesmo dia não viram "BB" */
-    if((e.sub||"").indexOf(sg)<0)e.sub=(e.sub||"")+sg});
+    e.sub=e.sub||[];
+    if(!e.sub.some(x=>x.t===sg))e.sub.push({t:sg,c:COR_TIPO[c.tipo]||COR_TIPO.Outro})});
   /* A sigla do cardio fica SEMPRE embaixo, nunca promovida a conteúdo
      principal: promovida, o "B" de bike era lido como o treino B. A linha de
      cima é do treino e a de baixo é do cardio, em todo dia — a cor da célula

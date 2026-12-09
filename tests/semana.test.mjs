@@ -162,7 +162,7 @@ test("home: a tira mostra treino por dia e marca os dias com cardio", async () =
   assert.match(h, /data-abre="2026-11-30"/, "dia com treino abre o dia");
   assert.match(h, /data-abre="2026-12-01"/);
   assert.match(h, /data-abre="2026-12-04"/, "dia só de cardio também abre");
-  assert.match(h, /class="s">B</,
+  assert.match(h, /class="s"><i class="sg"[^>]*>B</,
     "01/12 teve treino B e bike: a sigla da bike vai embaixo da letra do treino");
   assert.doesNotMatch(h, /•/, "bolinha não dizia se era bike ou tênis");
   assert.doesNotMatch(h, /🚴/, "nem o emoji, que vinha diferente em cada sistema");
@@ -180,7 +180,14 @@ test("home: dia só de cardio deixa a linha do treino vazia e a sigla embaixo", 
      linha vazia colapsa e a sigla sobe, que é justamente o que confundia. */
   assert.match(app.css, /\.tira \.bx \.t1\s*{[^}]*min-height:\s*\d+px/,
     "a linha de cima precisa de altura reservada no CSS, não só de markup");
-  assert.match(cel, /<span class="s">T<\/span>/, "e o tênis aparece como rodapé");
+  assert.match(cel, /<span class="s"><i class="sg"[^>]*>T<\/i><\/span>/,
+    "e o tênis aparece como rodapé");
+  assert.match(cel, new RegExp(`color:${app.COR_TIPO["Tênis"]}[^>]*>T<`),
+    "na cor do tipo: é ela que diferencia bike de tênis de relance");
+  /* Outra classe que precisa da regra: sem o fundo claro da pastilha, a cor
+     do tipo cai direto sobre a célula preenchida e não se lê. */
+  assert.match(app.css, /\.tira \.bx \.s \.sg\s*{[^}]*background:/,
+    "a pastilha precisa de fundo próprio no CSS, não só da classe no markup");
   assert.doesNotMatch(cel, /class="vz"/, "não é uma célula vazia: teve cardio");
 });
 
@@ -191,7 +198,9 @@ test("home: a letra do treino nunca é confundida com a sigla do cardio", async 
   /* 01/12 teve treino B e bike. Se a sigla subisse, dariam dois "B" iguais. */
   const cel = a.viewHtml.split('data-dia="2026-12-01"')[1].split("</button>")[0];
   assert.match(cel, /<span class="t1">B<\/span>/, "em cima, o treino");
-  assert.match(cel, /<span class="s">B<\/span>/, "embaixo, a bike");
+  assert.match(cel, new RegExp(`<span class="s"><i class="sg" style="color:${
+    app.COR_TIPO.Bike}">B</i></span>`),
+    "embaixo, a bike, na cor da bike — não na cor do treino");
   assert.ok(cel.indexOf('class="t1"') < cel.indexOf('class="s"'),
     "treino em cima, cardio embaixo, sempre nessa ordem");
 });
@@ -211,7 +220,11 @@ test("home: bike e tênis no mesmo dia dão as duas siglas, sem repetir", async 
   a.setState({ aba: "treino", treinoAberto: null, semanaVista: 1 });
   await a.viewHome();
   const cel = a.viewHtml.split('data-dia="2026-12-02"')[1].split("</button>")[0];
-  assert.match(cel, /<span class="s">BT<\/span>/, "duas sessões de bike não viram BB");
+  const sgs = cel.match(/<i class="sg"[^>]*>(\w)<\/i>/g) || [];
+  assert.equal(sgs.length, 2, "duas sessões de bike não viram BB");
+  assert.match(sgs[0], new RegExp(`color:${app.COR_TIPO.Bike}">B<`));
+  assert.match(sgs[1], new RegExp(`color:${app.COR_TIPO["Tênis"]}">T<`),
+    "cada sigla na cor do seu tipo, lado a lado");
 });
 
 test("home: os números do card seguem a semana selecionada", async () => {

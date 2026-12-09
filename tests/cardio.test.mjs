@@ -387,11 +387,13 @@ test("home: a inicial do nome aparece na tira, e duas atividades não se somam",
   await a.viewHome();
   const cels = a.viewHtml.match(/<div class="bx[^"]*"[^>]*>[\s\S]*?<\/div>/g) || [];
   const seg = cels.find((c) => c.includes("30/11") || c.includes("Seg")) || a.viewHtml;
-  assert.match(a.viewHtml, /<span class="s">N<\/span>/, "a natação entra como N, não como O");
-  assert.doesNotMatch(a.viewHtml, /<span class="s">NN<\/span>/,
-    "duas sessões da mesma atividade no mesmo dia não viram NN");
-  assert.match(a.viewHtml, /<span class="s">NY<\/span>/,
-    "atividades diferentes no mesmo dia aparecem as duas");
+  const sg = (c) => (c.match(/<i class="sg"[^>]*>(.)<\/i>/g) || []).map((x) => x.slice(-5, -4));
+  const seg2 = a.viewHtml.split('data-dia="2026-11-30"')[1].split("</button>")[0];
+  const ter = a.viewHtml.split('data-dia="2026-12-01"')[1].split("</button>")[0];
+  assert.deepEqual(sg(seg2), ["N"], "a natação entra como N, não como O");
+  assert.deepEqual(sg(ter), ["N", "Y"],
+    "atividades diferentes no mesmo dia aparecem as duas, a mesma duas vezes não repete");
+  assert.match(seg2, new RegExp(`color:${COR_TIPO.Outro}">N<`), "na cor do 'outro'");
   assert.ok(seg);
 });
 
