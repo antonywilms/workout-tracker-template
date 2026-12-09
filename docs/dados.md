@@ -74,9 +74,19 @@ distintos e todas devem existir.
 
 ```jsonc
 { "data": "2026-11-30", "semana": 1, "tipo": "Bike", "min": 35, "ts": 1796058750000 }
+
+// tipo "Outro" exige o nome da atividade:
+{ "data": "2026-12-09", "semana": 2, "tipo": "Outro", "nome": "Natação",
+  "min": 40, "ts": 1796058750000 }
 ```
 
 `tipo` é um de `"Bike"`, `"Tênis"`, `"Outro"`. `min` é inteiro.
+
+`nome` é opcional no esquema — documentos antigos não têm — e obrigatório na
+tela quando o tipo é `"Outro"`. O `tipo` continua `"Outro"` mesmo com nome:
+é dele que saem a cor (`COR_TIPO`) e a agregação por tipo. Quem usa o nome é
+a apresentação: a tabela de sessões mostra `nome || tipo`, e a sigla da tira
+é a **inicial** do nome (`siglaCardio()`), então "Natação" aparece como **N**.
 
 ## `dieta`
 

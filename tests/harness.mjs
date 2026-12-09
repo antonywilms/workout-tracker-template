@@ -118,6 +118,14 @@ function parseInputs(html) {
     el.value = attrs.value || "";
     el.id = attrs.id || "";
     el.placeholder = attrs.placeholder || "";
+    /* O `style` inline é estado de verdade em dois lugares: o campo de
+       "Outro", que aparece e desaparece, e a cor do chip do tipo de cardio.
+       Sem parsear, uma mutação que apagasse o toggle passaria. */
+    for (const d of (attrs.style || "").split(";")) {
+      const i = d.indexOf(":");
+      if (i < 0) continue;
+      el.style[d.slice(0, i).trim().replace(/-(\w)/g, (_, c) => c.toUpperCase())] = d.slice(i + 1).trim();
+    }
     for (const k of Object.keys(attrs)) {
       if (!k.startsWith("data-")) continue;
       el.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = attrs[k];
@@ -215,7 +223,7 @@ const EXPORTA = [
   "render", "viewHome", "viewTreino", "viewHist",
   "viewPeso", "viewCardio", "viewDieta", "viewDados",
   "TREINOS", "DIETA", "METAS_SEM", "REGIME", "INICIO",
-  "META_CARDIO", "COR_TIPO", "ATALHOS_MIN", "BIO_CAMPOS", "PROMPT_BIO",
+  "META_CARDIO", "COR_TIPO", "SIGLA_CARDIO", "siglaCardio", "ATALHOS_MIN", "BIO_CAMPOS", "PROMPT_BIO",
 ];
 
 /**

@@ -149,10 +149,42 @@ test("usar: mexe só no exercício do botão", async () => {
     "o exercício 2 continua vazio");
 });
 
-test("treino já salvo hoje não oferece 'usar'", async () => {
+/* O "usar" é por campo, não pela tela. Antes, salvar qualquer coisa hoje
+   fazia a referência sumir de TODOS os exercícios — inclusive dos que ainda
+   nem tinham sido abertos — e não voltava mais, porque o documento de hoje
+   passa a existir para sempre. */
+test("treino salvo hoje: o que foi digitado vem como valor, não como cinza", async () => {
   const app = await naTela([ANTERIOR, { ...ANTERIOR, data: HOJE }]);
-  assert.doesNotMatch(app.viewHtml, /data-usa=/);
   assert.match(app.viewHtml, /value="8"/, "os valores de hoje são seus, vêm preenchidos");
+  const cheio = app.inputs('input[data-e="0"][data-s="0"][data-f="r"]')[0];
+  assert.equal(cheio.value, "8");
+  assert.equal(cheio.dataset.prev, undefined,
+    "campo com valor de hoje não carrega a referência da semana passada");
+});
+
+test("treino salvo hoje: campo ainda vazio continua com cinza e com 'usar'", async () => {
+  /* Hoje só o primeiro exercício foi preenchido. */
+  const soUm = { ...ANTERIOR, data: HOJE,
+    ex: ANTERIOR.ex.map((e, i) => (i === 0 ? e : { ...e, sets: [], sets2: undefined, rir: "" })) };
+  const app = await naTela([ANTERIOR, soUm]);
+  assert.match(app.viewHtml, /data-usa=/,
+    "sumir o 'usar' do treino inteiro por causa de um exercício preenchido era o bug");
+
+  const vazio = app.inputs('input[data-e="1"][data-s="0"][data-f="r"]')[0];
+  assert.equal(vazio.value, "", "o exercício 2 não foi tocado hoje");
+  assert.ok(vazio.dataset.prev, "e mantém a referência da sessão anterior");
+  assert.ok(vazio.classList.contains("prev"), "em cinza, como antes de salvar");
+});
+
+test("'usar' não sobrescreve o que já foi digitado hoje", async () => {
+  const soUm = { ...ANTERIOR, data: HOJE,
+    ex: ANTERIOR.ex.map((e, i) => (i === 0
+      ? { ...e, sets: [{ r: "99", c: "99" }, ...(e.sets || []).slice(1)] }
+      : { ...e, sets: [], sets2: undefined, rir: "" })) };
+  const app = await naTela([ANTERIOR, soUm]);
+  await app.clicaNa('[data-usa="0"]');
+  const s1 = app.inputs('input[data-e="0"][data-s="0"][data-f="r"]')[0];
+  assert.equal(s1.value, "99", "a série de hoje fica; repetir a semana passada seria perder treino");
 });
 
 /* ---------- nuvem de "salvo" por exercício ---------- */

@@ -253,3 +253,160 @@ test("acumulado do ciclo: bike e tênis aparecem separados", async () => {
   assert.match(bloco, />3<[\s\S]*?sessões/);
   assert.match(bloco, new RegExp(COR_TIPO["Tênis"]), "com a mesma cor do tênis no resto da aba");
 });
+
+/* =========================================================
+   "Outro": o campo do nome do exercício
+   ========================================================= */
+async function abaCardio(est = {}, dados = {}) {
+  const a = carregaApp({ dadosDb: { treinos: [], peso: [], cardio: [], dieta: [], bio: [], ...dados } });
+  await new Promise((r) => setTimeout(r, 0));
+  a.setState({ aba: "cardio", cardioEdit: null, cardioTipo: "Bike", ...est });
+  await a.viewCardio();
+  return a;
+}
+
+test("Outro: o campo do nome vem escondido e aparece ao escolher Outro", async () => {
+  const a = await abaCardio();
+  const campo = () => a.inputs("#cn")[0];
+  assert.ok(campo(), "o campo fica sempre no DOM");
+  assert.equal(campo().style.display, "none", "escondido com Bike selecionada");
+  await a.clicaNa('.chip[data-t="Outro"]');
+  assert.equal(campo().style.display, "block", "visível depois de escolher Outro");
+  await a.clicaNa('.chip[data-t="Bike"]');
+  assert.equal(campo().style.display, "none", "e volta a esconder");
+});
+
+test("Outro: escolher o tipo não apaga os minutos já digitados", async () => {
+  const a = await abaCardio();
+  a.inputs("#cm")[0].value = "40";
+  await a.clicaNa('.chip[data-t="Outro"]');
+  assert.equal(a.inputs("#cm")[0].value, "40",
+    "o chip não pode re-renderizar a tela por baixo do que foi digitado");
+});
+
+test("Outro: sem nome não grava", async () => {
+  const a = await abaCardio();
+  await a.clicaNa('.chip[data-t="Outro"]');
+  a.inputs("#cm")[0].value = "30";
+  a.inputs("#cn")[0].value = "   ";
+  await a.clica("#cs");
+  assert.equal(Object.keys(a.gravado("cardio")).length, 0,
+    '"Outro" sem nome vira uma linha que não diz nada três semanas depois');
+});
+
+test("Outro: o nome é gravado e aparece no lugar do tipo", async () => {
+  const a = await abaCardio();
+  await a.clicaNa('.chip[data-t="Outro"]');
+  a.inputs("#cm")[0].value = "30";
+  a.inputs("#cn")[0].digita("Natação");
+  await a.clica("#cs");
+  const docs = Object.values(a.gravado("cardio"));
+  assert.equal(docs.length, 1);
+  assert.equal(docs[0].nome, "Natação");
+  assert.equal(docs[0].tipo, "Outro", "o tipo continua Outro: é dele que saem a cor e a agregação");
+  assert.match(a.viewHtml, /Natação/, "a tabela mostra o nome, não um 'Outro' mudo");
+});
+
+test("Outro: Bike e Tênis não ganham campo de nome no documento", async () => {
+  const a = await abaCardio();
+  a.inputs("#cm")[0].value = "30";
+  await a.clica("#cs");
+  const doc = Object.values(a.gravado("cardio"))[0];
+  assert.equal(doc.nome, undefined, "campo opcional não entra vazio em documento de Bike");
+});
+
+/* =========================================================
+   Cores por tipo
+   ========================================================= */
+test("cores: bike tem cor própria, diferente do laranja do app", async () => {
+  const a = await abaCardio();
+  const laranja = /^#c2410c$/i;
+  assert.ok(!laranja.test(COR_TIPO.Bike),
+    "bike na cor de destaque do app se confunde com o treino na tira");
+  assert.notEqual(COR_TIPO.Bike, COR_TIPO["Tênis"]);
+  assert.notEqual(COR_TIPO.Bike, COR_TIPO.Outro);
+});
+
+test("cores: o chip do tipo selecionado usa a cor daquele tipo", async () => {
+  const a = await abaCardio();
+  const chip = (t) => a.inputs(`.chip[data-t="${t}"]`)[0];
+  assert.equal(chip("Bike").style.background, COR_TIPO.Bike, "Bike já vem selecionada");
+  assert.ok(!chip("Tênis").style.background, "o não selecionado fica sem cor de fundo");
+  await a.clicaNa('.chip[data-t="Tênis"]');
+  assert.equal(chip("Tênis").style.background, COR_TIPO["Tênis"]);
+  assert.ok(!chip("Bike").style.background, "e o anterior perde a cor");
+});
+
+test("Outro: editar uma sessão preserva o nome", async () => {
+  const sessao = { _id: "2026-11-30_Outro_zzz", data: "2026-11-30", semana: 1,
+    tipo: "Outro", min: 25, nome: "Natação", ts: 1 };
+  const a = await abaCardio({ cardioEdit: { ...sessao }, cardioTipo: "Outro" },
+    { cardio: [{ ...sessao }] });
+  assert.equal(a.inputs("#cn")[0].value, "Natação",
+    "o campo do nome abre preenchido, senão editar os minutos apaga o nome");
+  a.inputs("#cm")[0].value = "35";
+  await a.clica("#cs");
+  const doc = Object.values(a.gravado("cardio")).find((x) => x.min === 35);
+  assert.equal(doc.nome, "Natação", "o nome sobrevive à edição");
+});
+
+/* =========================================================
+   Sigla: a inicial do nome quando o tipo é "Outro"
+   ========================================================= */
+test("siglaCardio: tipos fixos têm letra fixa", () => {
+  assert.equal(app.siglaCardio({ tipo: "Bike" }), app.SIGLA_CARDIO.Bike);
+  assert.equal(app.siglaCardio({ tipo: "Tênis" }), app.SIGLA_CARDIO["Tênis"]);
+});
+
+test("siglaCardio: Outro usa a inicial do nome", () => {
+  assert.equal(app.siglaCardio({ tipo: "Outro", nome: "Natação" }), "N");
+  assert.equal(app.siglaCardio({ tipo: "Outro", nome: "yoga" }), "Y",
+    "sempre maiúscula, para alinhar com a letra do treino");
+  assert.equal(app.siglaCardio({ tipo: "Outro", nome: "  corrida" }), "C");
+});
+
+test("siglaCardio: sem nome, ou tipo desconhecido, cai em O", () => {
+  assert.equal(app.siglaCardio({ tipo: "Outro" }), app.SIGLA_CARDIO.Outro);
+  assert.equal(app.siglaCardio({ tipo: "Outro", nome: "   " }), app.SIGLA_CARDIO.Outro);
+  assert.equal(app.siglaCardio({ tipo: "Caminhada" }), app.SIGLA_CARDIO.Outro,
+    "tipo fora do mapa nunca deixa a célula em branco");
+});
+
+test("home: a inicial do nome aparece na tira, e duas atividades não se somam", async () => {
+  const a = carregaApp({
+    dadosDb: {
+      treinos: [], peso: [], dieta: [], bio: [],
+      cardio: [
+        { data: "2026-11-30", semana: 1, tipo: "Outro", nome: "Natação", min: 40 },
+        { data: "2026-12-01", semana: 1, tipo: "Outro", nome: "Natação", min: 30 },
+        { data: "2026-12-01", semana: 1, tipo: "Outro", nome: "Yoga", min: 20 },
+      ],
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  await a.viewHome();
+  const cels = a.viewHtml.match(/<div class="bx[^"]*"[^>]*>[\s\S]*?<\/div>/g) || [];
+  const seg = cels.find((c) => c.includes("30/11") || c.includes("Seg")) || a.viewHtml;
+  assert.match(a.viewHtml, /<span class="s">N<\/span>/, "a natação entra como N, não como O");
+  assert.doesNotMatch(a.viewHtml, /<span class="s">NN<\/span>/,
+    "duas sessões da mesma atividade no mesmo dia não viram NN");
+  assert.match(a.viewHtml, /<span class="s">NY<\/span>/,
+    "atividades diferentes no mesmo dia aparecem as duas");
+  assert.ok(seg);
+});
+
+test("home: a legenda explica que a inicial é do 'outro', e mostra a cor dele", async () => {
+  const a = carregaApp({ dadosDb: { treinos: [], peso: [], cardio: [], dieta: [], bio: [] } });
+  await new Promise((r) => setTimeout(r, 0));
+  await a.viewHome();
+  assert.match(a.viewHtml, new RegExp(COR_TIPO.Outro.replace("#", "#") + '"><\\/i>outro'),
+    "sem a cor na legenda, a célula roxa não se explica");
+  assert.match(a.viewHtml, /inicial = outro/);
+});
+
+test("cores: Outro tem cor própria, não o cinza nem a de outro tipo", async () => {
+  assert.notEqual(COR_TIPO.Outro, COR_TIPO.Bike);
+  assert.notEqual(COR_TIPO.Outro, COR_TIPO["Tênis"]);
+  assert.ok(!/^#8{1,2}8/.test(COR_TIPO.Outro),
+    "cinza não é cor de tipo: a célula não se distinguia do dia vazio");
+});

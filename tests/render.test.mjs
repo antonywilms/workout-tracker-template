@@ -94,7 +94,8 @@ test("viewTreino A: com treino salvo hoje, os campos vêm preenchidos de verdade
   await app.viewTreino("A");
   const h = app.viewHtml;
   assert.match(h, /value="8"/, "o que é seu, de hoje, vem como valor de verdade");
-  assert.doesNotMatch(h, /data-usa=/, "e não faz sentido oferecer 'usar anterior'");
+  assert.doesNotMatch(h, / data-prev="8"/,
+    "campo preenchido hoje não carrega também a referência da semana passada");
 });
 
 test("viewTreino: todo treino renderiza sem lançar", async () => {
@@ -115,8 +116,11 @@ test("viewTreino: cada série tem campo de reps e de carga", async () => {
   const reps = (h.match(/data-f="r"/g) || []).length;
   const cargas = (h.match(/data-f="c"/g) || []).length;
   assert.equal(reps, cargas, "todo campo de reps precisa de um de carga");
-  // Treino C: 4+3+3+3+4+3 = 20 séries, sem bi-set
-  assert.equal(reps, 20);
+  /* Derivado do plano: um bi-set rende dois blocos de `s` séries. Escrever o
+     total à mão fazia o teste quebrar a cada ajuste de volume, sem que nada
+     estivesse errado. */
+  const esperado = puro(TREINOS).C.ex.reduce((n, e) => n + e.s * (e.bi ? 2 : 1), 0);
+  assert.equal(reps, esperado);
 });
 
 test("viewTreino D: bi-set dobra os campos do exercício", async () => {

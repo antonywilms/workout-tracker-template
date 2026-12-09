@@ -168,14 +168,32 @@ test("home: a tira mostra treino por dia e marca os dias com cardio", async () =
   assert.doesNotMatch(h, /🚴/, "nem o emoji, que vinha diferente em cada sistema");
 });
 
-test("home: dia só de cardio mostra a sigla no lugar da letra do treino", async () => {
+/* A sigla do cardio é SEMPRE o rodapé. Promovida à linha de cima, o "B" de
+   bike era lido como o treino B — e a tira não tem como dizer qual é qual. */
+test("home: dia só de cardio deixa a linha do treino vazia e a sigla embaixo", async () => {
   const a = await comTudo();
   a.setState({ aba: "treino", treinoAberto: null });
   await a.viewHome();
-  /* 04/12 teve só tênis: "T" é o conteúdo da célula, não um rodapé de nada */
   const cel = a.viewHtml.split('data-dia="2026-12-04"')[1].split("</button>")[0];
-  assert.match(cel, /<span>T<\/span>/);
-  assert.doesNotMatch(cel, /class="vz"/, "não é mais uma célula vazia");
+  assert.match(cel, /<span class="t1"><\/span>/, "a linha do treino fica reservada e vazia");
+  /* Classe sem regra no CSS é mudança que não acontece: sem altura mínima a
+     linha vazia colapsa e a sigla sobe, que é justamente o que confundia. */
+  assert.match(app.css, /\.tira \.bx \.t1\s*{[^}]*min-height:\s*\d+px/,
+    "a linha de cima precisa de altura reservada no CSS, não só de markup");
+  assert.match(cel, /<span class="s">T<\/span>/, "e o tênis aparece como rodapé");
+  assert.doesNotMatch(cel, /class="vz"/, "não é uma célula vazia: teve cardio");
+});
+
+test("home: a letra do treino nunca é confundida com a sigla do cardio", async () => {
+  const a = await comTudo();
+  a.setState({ aba: "treino", treinoAberto: null });
+  await a.viewHome();
+  /* 01/12 teve treino B e bike. Se a sigla subisse, dariam dois "B" iguais. */
+  const cel = a.viewHtml.split('data-dia="2026-12-01"')[1].split("</button>")[0];
+  assert.match(cel, /<span class="t1">B<\/span>/, "em cima, o treino");
+  assert.match(cel, /<span class="s">B<\/span>/, "embaixo, a bike");
+  assert.ok(cel.indexOf('class="t1"') < cel.indexOf('class="s"'),
+    "treino em cima, cardio embaixo, sempre nessa ordem");
 });
 
 test("home: bike e tênis no mesmo dia dão as duas siglas, sem repetir", async () => {
@@ -193,7 +211,7 @@ test("home: bike e tênis no mesmo dia dão as duas siglas, sem repetir", async 
   a.setState({ aba: "treino", treinoAberto: null, semanaVista: 1 });
   await a.viewHome();
   const cel = a.viewHtml.split('data-dia="2026-12-02"')[1].split("</button>")[0];
-  assert.match(cel, /<span>BT<\/span>/, "duas sessões de bike não viram BB");
+  assert.match(cel, /<span class="s">BT<\/span>/, "duas sessões de bike não viram BB");
 });
 
 test("home: os números do card seguem a semana selecionada", async () => {
@@ -267,9 +285,10 @@ test("dieta: o dia aberto prevalece sobre o que está gravado na tira", async ()
   await a.viewDieta();
   const h = a.viewHtml;
   assert.match(h, /data-abre="2026-12-01"/, "o dia continua na tira");
-  assert.equal((h.match(/<span>4\/4<\/span>/g) || []).length, 2,
+  assert.equal((h.match(/<span class="t1">4\/4<\/span>/g) || []).length, 2,
     "duas células 4/4: 30/11 gravado e 01/12 em edição");
-  assert.doesNotMatch(h, /<span>1\/4<\/span>/, "a versão gravada não pode sobrepor a em edição");
+  assert.doesNotMatch(h, /<span class="t1">1\/4<\/span>/,
+    "a versão gravada não pode sobrepor a em edição");
 });
 
 test("todas as abas têm seletor de semana", async () => {

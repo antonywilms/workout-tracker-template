@@ -159,6 +159,9 @@ background:var(--vazio);color:var(--muted);font-family:inherit;font-size:14px;fo
 display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px}
 .tira .bx.on{border-color:transparent;color:#fff}
 .tira .bx.hj{box-shadow:0 0 0 2px var(--accent)}
+/* Linha de cima reservada mesmo vazia: assim a sigla do cardio cai na mesma
+   altura no dia que teve musculação e no dia que não teve. */
+.tira .bx .t1{min-height:17px;line-height:17px}
 .tira .bx .s{font-size:9px;font-weight:600;opacity:.9;letter-spacing:.5px}
 .tira .bx .vz{opacity:.3;font-weight:400}
 .tira .bx small{font-size:11px;font-weight:700}
@@ -450,9 +453,23 @@ Ponto como separador decimal. Campo não visível: null.`;
 
 const META_CARDIO={total:150,Bike:90,"Tênis":60};
 const ATALHOS_MIN=[20,30,35,40,45,60];
-const COR_TIPO={Bike:"#C2410C","Tênis":"#1D9E75",Outro:"#888780"};
+/* A bike tinha a mesma cor do treino (o laranja do app), então a legenda da
+   tira mostrava dois quadradinhos iguais e o anel do cardio não distinguia
+   bike de musculação. Azul: separa das duas e do verde do tênis. */
+const COR_TIPO={Bike:"#2563EB","Tênis":"#1D9E75",Outro:"#7C3AED"};
 /* Uma letra por tipo, para a tira do treino dizer o que foi feito no dia. */
 const SIGLA_CARDIO={Bike:"B","Tênis":"T",Outro:"O"};
+/* A sigla de uma sessão: B, T, ou a inicial do nome quando o tipo é "Outro" —
+   "Natação" vira N, que diz na tira o que um "O" genérico não dizia. Tipo
+   desconhecido cai em "O": nunca em branco. */
+function siglaCardio(c){
+  const t=c&&c.tipo;
+  /* "Outro" fica fora do atalho de propósito: ele TEM entrada no mapa, que é
+     o fallback, e usá-la aqui mataria a inicial do nome. */
+  if(t&&t!=="Outro"&&SIGLA_CARDIO[t])return SIGLA_CARDIO[t];
+  const i=((c&&c.nome)||"").trim().charAt(0);
+  return i?i.toUpperCase():SIGLA_CARDIO.Outro;
+}
 /* As letras dos treinos saem do próprio plano: quem treina 3 ou 5 dias muda
    só o TREINOS, sem procurar "ABCD" espalhado pelo código. */
 const LETRAS=Object.keys(TREINOS);
@@ -509,7 +526,7 @@ function tiraSemana(sem,cels){
       <div class="dn">${DIAS_LETRA[i]}</div>
       <button class="bx${c.cor?" on":""}${d===hj?" hj":""}" data-dia="${d}"${c.click?` data-abre="${esc(c.click)}"`:""}
         ${c.cor?`style="background:${c.cor};border-color:${c.cor}"`:""}>
-        ${c.txt?`<span>${esc(c.txt)}</span>`:'<span class="vz">·</span>'}
+        ${!c.txt&&!c.sub?'<span class="vz">·</span>':`<span class="t1">${esc(c.txt||"")}</span>`}
         ${c.sub?`<span class="s">${esc(c.sub)}</span>`:""}
       </button></div>`}).join("")}</div>`}
 
@@ -714,13 +731,14 @@ async function viewHome(){
     cels[t.data]={txt:t.treino,cor:"var(--accent)",click:t.data}});
   cd.forEach(c=>{
     if(!c||dias.indexOf(c.data)<0)return;
-    const sg=SIGLA_CARDIO[c.tipo]||SIGLA_CARDIO.Outro;
+    const sg=siglaCardio(c);
     const e=cels[c.data]||(cels[c.data]={txt:"",cor:COR_TIPO[c.tipo]||COR_TIPO.Outro,click:c.data});
     /* duas sessões de bike no mesmo dia não viram "BB" */
     if((e.sub||"").indexOf(sg)<0)e.sub=(e.sub||"")+sg});
-  /* dia só de cardio: a sigla é o conteúdo principal, não um rodapé de nada */
-  Object.keys(cels).forEach(d=>{const e=cels[d];
-    if(!e.txt&&e.sub){e.txt=e.sub;e.sub=""}});
+  /* A sigla do cardio fica SEMPRE embaixo, nunca promovida a conteúdo
+     principal: promovida, o "B" de bike era lido como o treino B. A linha de
+     cima é do treino e a de baixo é do cardio, em todo dia — a cor da célula
+     é que diz se o dia teve musculação ou só cardio. */
 
   const nSem=tr.filter(t=>t&&dias.indexOf(t.data)>=0).length;
   const minSem=cd.filter(c=>c&&dias.indexOf(c.data)>=0).reduce((a,c)=>a+(c.min||0),0);
@@ -734,7 +752,9 @@ async function viewHome(){
     <div class="lg"><span><i style="background:var(--accent)"></i>treino</span>
       <span><i style="background:${COR_TIPO.Bike}"></i>bike</span>
       <span><i style="background:${COR_TIPO["Tênis"]}"></i>tênis</span>
-      <span style="margin-left:auto">B = bike · T = tênis</span></div>
+      <span><i style="background:${COR_TIPO.Outro}"></i>outro</span>
+      <span style="margin-left:auto">${SIGLA_CARDIO.Bike} = bike · ${
+        SIGLA_CARDIO["Tênis"]} = tênis · inicial = outro</span></div>
     <div class="sp"></div><div class="row">
       <div class="stat" style="flex:1"><div class="v" style="color:${nSem>=LETRAS.length?"var(--ok)":"inherit"}">${nSem}<span style="font-size:14px;color:var(--muted)">/${LETRAS.length}</span></div><div class="k">treinos</div></div>
       <div class="stat" style="flex:1"><div class="v" style="color:${minSem>=META_CARDIO.total?"var(--ok)":"inherit"}">${minSem}<span style="font-size:14px;color:var(--muted)">/${META_CARDIO.total}</span></div><div class="k">min cardio</div></div>
@@ -753,15 +773,15 @@ async function viewTreino(L){
   const t=TREINOS[L], s=semana(), tr=await ler("treinos");
   const ant=tr.filter(x=>x&&x.treino===L&&x.data<hoje()).sort((a,b)=>a.data<b.data?1:-1)[0];
   const atual=tr.find(x=>x&&x.treino===L&&x.data===hoje());
-  const base=atual||ant, herdado=!atual&&!!ant;
   const jaSalvo=exComRegistro(atual);
   let h="";
-  if(atual)h='<div class="banner"><b>Treino salvo hoje.</b> O que você digitar vai sendo gravado sozinho.</div>';
+  if(atual&&ant)h=`<div class="banner"><b>Treino salvo hoje.</b> Nos campos ainda vazios, em cinza, a sessão de ${fmtD(ant.data)} — toque em <b>usar</b> para repetir.</div>`;
+  else if(atual)h='<div class="banner"><b>Treino salvo hoje.</b> O que você digitar vai sendo gravado sozinho.</div>';
   else if(ant)h=`<div class="banner"><b>Em cinza, a sessão de ${fmtD(ant.data)}</b> — são só referência, os campos estão vazios. Toque em <b>usar</b> para repetir os valores. Vai salvando sozinho conforme você preenche.</div>`;
   h+=`<button class="btn sec sm" id="hist" style="margin-bottom:12px">📋 Sessões anteriores do Treino ${L}</button>`;
   const resumo=(sets)=>(sets||[]).filter(x=>x&&x.r).map(x=>esc(x.r)+(x.c?"×"+esc(x.c):"")).join(" · ")||"—";
   t.ex.forEach((e,i)=>{
-    const prev=base&&base.ex&&base.ex[i]?base.ex[i]:null;
+    const hojeEx=atual&&atual.ex&&atual.ex[i]?atual.ex[i]:null;
     const prevA=ant&&ant.ex&&ant.ex[i]?ant.ex[i]:null;
     h+=`<div class="card${e.bm?" bm":""}">
       <div class="ex-h"><div class="num">${i+1}</div><div class="ex-n">${esc(e.n)}${e.bm?' <span class="tag">BENCHMARK</span>':""}</div><span class="nv${jaSalvo[i]?" on":""}" data-nv="${i}" title="salvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.3-1.2A3.8 3.8 0 0 0 7 18z"/></svg></span></div>
@@ -770,12 +790,17 @@ async function viewTreino(L){
     /* Valor da sessão anterior entra como PLACEHOLDER, não como valor. O campo
        fica de fato vazio: assim nada é gravado por engano e o treino só conta
        como feito quando o usuário digita. O botão "usar" escreve os valores de
-       verdade, quando ele quiser repetir a sessão passada. */
-    const usarVal=v=>herdado?"":esc(v||"");
-    const usarPh=(v,pad)=>herdado&&v?esc(v):pad;
-    const usarPrev=v=>herdado&&v?` data-prev="${esc(v)}"`:"";
-    const clPrev=v=>herdado&&v?" prev":"";
-    const temAnterior=herdado&&prevA&&(
+       verdade, quando ele quiser repetir a sessão passada.
+
+       A decisão é POR CAMPO, não pela tela: `h` é o valor de hoje e `a` o da
+       sessão anterior. Enquanto o campo estiver vazio ele mostra a referência
+       em cinza e entra no "usar", mesmo que outro exercício do mesmo treino
+       já tenha sido preenchido. */
+    const usarVal=(h2)=>esc(h2||"");
+    const usarPh=(h2,a2,pad)=>!h2&&a2?esc(a2):pad;
+    const usarPrev=(h2,a2)=>!h2&&a2?` data-prev="${esc(a2)}"`:"";
+    const clPrev=(h2,a2)=>!h2&&a2?" prev":"";
+    const temAnterior=prevA&&(
       (prevA.sets||[]).some(x=>x&&(x.r||x.c))||(prevA.sets2||[]).some(x=>x&&(x.r||x.c))||
       (prevA.rir!=null&&prevA.rir!==""));
     if(prevA&&prevA.sets)h+=`<div class="ult">Última${e.bi?" ("+esc(e.bi[0])+")":""}: ${resumo(prevA.sets)}${
@@ -785,19 +810,21 @@ async function viewTreino(L){
       let o=e.bi?`<div class="sub${b?" b2":""}">${esc(e.bi[b])}</div>`:"";
       o+='<div class="sets">';
       for(let k=0;k<e.s;k++){
-        const arr=b?(prev&&prev.sets2):(prev&&prev.sets);
-        const p=arr&&arr[k]?arr[k]:{};
+        const arrH=b?(hojeEx&&hojeEx.sets2):(hojeEx&&hojeEx.sets);
+        const arrA=b?(prevA&&prevA.sets2):(prevA&&prevA.sets);
+        const vh=arrH&&arrH[k]?arrH[k]:{}, va=arrA&&arrA[k]?arrA[k]:{};
         o+=`<div class="set"><span class="lb">S${k+1}</span>
-          <input class="f1${clPrev(p.r)}" type="text" inputmode="numeric" placeholder="${usarPh(p.r,"reps")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="r"${usarPrev(p.r)} value="${usarVal(p.r)}">
+          <input class="f1${clPrev(vh.r,va.r)}" type="text" inputmode="numeric" placeholder="${usarPh(vh.r,va.r,"reps")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="r"${usarPrev(vh.r,va.r)} value="${usarVal(vh.r)}">
           <span class="x">×</span>
-          <input class="f2${clPrev(p.c)}" type="text" inputmode="decimal" placeholder="${usarPh(p.c,"carga")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="c"${usarPrev(p.c)} value="${usarVal(p.c)}">
+          <input class="f2${clPrev(vh.c,va.c)}" type="text" inputmode="decimal" placeholder="${usarPh(vh.c,va.c,"carga")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="c"${usarPrev(vh.c,va.c)} value="${usarVal(vh.c)}">
           <span class="u">kg</span></div>`}
       return o+'</div>'};
     h+=bloco(0);
     if(e.bi)h+=bloco(1);
-    const pr=prev&&prev.rir!=null?prev.rir:"";
+    const rirH=hojeEx&&hojeEx.rir!=null?hojeEx.rir:"";
+    const rirA=prevA&&prevA.rir!=null?prevA.rir:"";
     h+=`<div class="rir"><label for="rir${i}">RIR da última série</label>
-      <input id="rir${i}" class="${clPrev(pr).trim()}" type="text" inputmode="numeric" placeholder="${usarPh(pr,"")}" data-e="${i}" data-f="rir"${usarPrev(pr)} value="${usarVal(pr)}"></div>`;
+      <input id="rir${i}" class="${clPrev(rirH,rirA).trim()}" type="text" inputmode="numeric" placeholder="${usarPh(rirH,rirA,"")}" data-e="${i}" data-f="rir"${usarPrev(rirH,rirA)} value="${usarVal(rirH)}"></div>`;
     /* nota nunca é herdada: o substituto da semana passada não é o desta */
     if(prevA&&prevA.nota)h+=`<div class="ult" style="margin-left:0">Nota de ${fmtD(ant.data)}: ${esc(prevA.nota)}</div>`;
     h+=`<input class="nota" type="text" data-e="${i}" data-f="nota"
@@ -1243,8 +1270,15 @@ async function viewCardio(){
       ? `<b>Editando a sessão de ${fmtD(ed.data)}</b> — altere e salve, ou cancele.`
       : `Registrar sessão · ${fmtD(hoje())}`}</div>
     <div class="chips" id="tp">${["Bike","Tênis","Outro"].map(t=>
-      `<button class="chip" data-t="${t}" aria-pressed="${t===cardioTipo}">${esc(t)}</button>`).join("")}</div>
+      `<button class="chip" data-t="${t}" aria-pressed="${t===cardioTipo}"${
+        t===cardioTipo?` style="background:${COR_TIPO[t]};border-color:${COR_TIPO[t]}"`:""}>${esc(t)}</button>`).join("")}</div>
     <div class="sp"></div>
+    ${/* O campo fica sempre no DOM e só aparece com "Outro" escolhido: o
+          handler do chip não re-renderiza, para não apagar os minutos já
+          digitados. */""}
+    <input id="cn" type="text" placeholder="Qual exercício? (corrida, natação…)"
+      style="display:${cardioTipo==="Outro"?"block":"none"};text-align:left;padding:12px;margin-bottom:8px"
+      value="${ed&&ed.nome?esc(ed.nome):""}">
     <div class="row" style="gap:8px">
       <input id="cm" type="text" inputmode="numeric" placeholder="minutos" style="flex:1" value="${ed?esc(ed.min):""}">
       <button class="btn" id="cs" style="flex:1;margin:0">${ed?"Salvar alteração":"Salvar"}</button></div>
@@ -1277,7 +1311,7 @@ async function viewCardio(){
     h+='<h2>Sessões da semana</h2><div class="card"><table><tr><th>Data</th><th>Tipo</th><th class="r">Min</th><th class="r"></th></tr>';
     sem.forEach(c=>{const id=idDoc("cardio",c);
       h+=`<tr><td>${fmtD(c.data)}</td>
-      <td><span style="color:${COR_TIPO[c.tipo]||COR_TIPO.Outro};font-weight:600">${esc(c.tipo)}</span></td>
+      <td><span style="color:${COR_TIPO[c.tipo]||COR_TIPO.Outro};font-weight:600">${esc(c.nome||c.tipo)}</span></td>
       <td class="r" style="font-weight:600">${c.min}</td>
       <td class="r" style="white-space:nowrap">${id?`
         <button class="mini" data-ced="${esc(id)}" aria-label="Editar">✎</button>
@@ -1312,7 +1346,11 @@ async function viewCardio(){
 
   wireSemana();
   view.querySelectorAll("#tp .chip").forEach(b=>b.onclick=()=>{cardioTipo=b.dataset.t;
-    view.querySelectorAll("#tp .chip").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"))});
+    view.querySelectorAll("#tp .chip").forEach(x=>{const on=x===b;
+      x.setAttribute("aria-pressed",on?"true":"false");
+      x.style.background=on?COR_TIPO[x.dataset.t]:"";
+      x.style.borderColor=on?COR_TIPO[x.dataset.t]:""});
+    const n=$("#cn");if(n)n.style.display=cardioTipo==="Outro"?"block":"none"});
   view.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{
     const el=$("#cm");if(el){el.value=b.dataset.min;el.focus()}});
   view.querySelectorAll("[data-ced]").forEach(b=>b.onclick=()=>{
@@ -1333,6 +1371,11 @@ async function viewCardio(){
   $("#cs").onclick=async()=>{
     const m=num($("#cm").value);
     if(m==null||m<=0||m>400)return toast("Minutos inválidos");
+    /* "Outro" sem nome vira uma linha "Outro" no histórico que não diz nada
+       três semanas depois. O nome é dado; o tipo continua "Outro", que é o
+       que a cor e a agregação usam. */
+    const nome=cardioTipo==="Outro"?($("#cn").value||"").trim():"";
+    if(cardioTipo==="Outro"&&!nome)return toast("Escreva qual exercício foi");
     $("#cs").disabled=true;
     if(cardioEdit){
       /* trocar o tipo muda o id pela convenção: apaga o antigo e grava o novo */
@@ -1340,11 +1383,11 @@ async function viewCardio(){
       const novo=cardioEdit.tipo===cardioTipo?antigo
         :cardioEdit.data+"_"+cardioTipo+"_"+Date.now().toString(36);
       await salvar("cardio",novo,{data:cardioEdit.data,semana:cardioEdit.semana||semana(cardioEdit.data),
-        tipo:cardioTipo,min:Math.round(m),ts:cardioEdit.ts||Date.now()});
+        tipo:cardioTipo,min:Math.round(m),ts:cardioEdit.ts||Date.now(),...(nome?{nome}:{})});
       if(novo!==antigo)await remover("cardio",antigo);
       cardioEdit=null;invalida("cardio");toast("Sessão atualizada");return render()}
     await salvar("cardio",hoje()+"_"+cardioTipo+"_"+Date.now().toString(36),
-      {data:hoje(),semana:s,tipo:cardioTipo,min:Math.round(m),ts:Date.now()});
+      {data:hoje(),semana:s,tipo:cardioTipo,min:Math.round(m),ts:Date.now(),...(nome?{nome}:{})});
     invalida("cardio");toast("Cardio salvo");render()}}
 
 /* ---------- propagação da série 1 (pura, testável) ----------
