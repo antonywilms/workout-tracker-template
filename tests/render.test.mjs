@@ -119,18 +119,43 @@ test("viewTreino: cada série tem campo de reps e de carga", async () => {
   /* Derivado do plano: um bi-set rende dois blocos de `s` séries. Escrever o
      total à mão fazia o teste quebrar a cada ajuste de volume, sem que nada
      estivesse errado. */
-  const esperado = puro(TREINOS).C.ex.reduce((n, e) => n + e.s * (e.bi ? 2 : 1), 0);
+  const esperado = puro(TREINOS).C.ex.reduce((n, e) => n + e.s * (e.bi ? e.bi.length : 1), 0);
   assert.equal(reps, esperado);
 });
 
-test("viewTreino D: bi-set dobra os campos do exercício", async () => {
+test("viewTreino D: cada nome do conjunto ganha o próprio bloco de séries", async () => {
   const app = await comDados();
   await app.viewTreino("D");
   const h = app.viewHtml;
-  // D: 3+4+3+3+3(bi, x2)+3 = 19 séries simples + 3 do segundo lado = 22
-  assert.equal((h.match(/data-f="r"/g) || []).length, 22);
-  assert.match(h, /Rosca scott ou inclinada/);
-  assert.match(h, /Tríceps paralelas/);
+  const D = puro(TREINOS).D;
+  const esperado = D.ex.reduce((n, e) => n + e.s * (e.bi ? e.bi.length : 1), 0);
+  assert.equal((h.match(/data-f="r"/g) || []).length, esperado,
+    "um bloco por nome: contar 2 num tri-set deixaria o terceiro sem tela");
+  D.ex.filter((e) => e.bi).forEach((e) => {
+    e.bi.forEach((n, b) => {
+      assert.ok(h.includes(n), `"${n}" não aparece na tela`);
+      assert.match(h, new RegExp(`data-b="${b}"`), `o bloco ${b} não foi renderizado`);
+    });
+  });
+});
+
+/* A prancha é tempo, não peso: campo de carga ali é campo que nunca se
+   preenche. É por bloco, não pelo exercício — os outros dois lados do
+   tri-set continuam com carga. */
+test("viewTreino D: o bloco sem carga mostra só o campo de tempo", async () => {
+  const app = await comDados();
+  await app.viewTreino("D");
+  const h = app.viewHtml;
+  const D = puro(TREINOS).D;
+  const i = D.ex.findIndex((e) => e.sc);
+  const b = D.ex[i].sc[0];
+  const campo = (f, bl) => new RegExp(`data-e="${i}" data-b="${bl}" data-s="0" data-f="${f}"`);
+  assert.match(h, campo("r", b), "o campo de tempo existe");
+  assert.doesNotMatch(h, campo("c", b), "e o de carga não");
+  assert.match(h, campo("c", 0), "os outros blocos do mesmo exercício seguem com carga");
+  assert.match(h, /placeholder="segundos"/, "o rótulo diz que é tempo, não repetição");
+  assert.equal((h.match(/<span class="u">s<\/span>/g) || []).length, D.ex[i].s,
+    "uma unidade 's' por série do bloco sem carga");
 });
 
 test("viewTreino: todo exercício tem campo de nota, e ela não é herdada", async () => {
@@ -786,4 +811,79 @@ test("a célula vazia da tira tem fundo próprio, distinto do card", () => {
   const bx = css.match(/\.tira \.bx\{[^}]*\}/)[0];
   assert.match(bx, /background:var\(--vazio\)/);
   assert.doesNotMatch(bx, /background:var\(--vidro\)/);
+});
+
+/* O detalhe do dia precisa mostrar TODOS os blocos: com dois, a prancha do
+   tri-set sumia do histórico sem ninguém notar — o documento tinha sets3 e a
+   tela não lia. */
+test("histórico: o detalhe mostra os três lados de um tri-set", async () => {
+  const dia = "2026-11-26";
+  const app = carregaApp({
+    dadosDb: {
+      treinos: [{
+        data: dia, treino: "D", semana: 1, foco: "Ombro + Braços + Abdômen",
+        ex: [{
+          nome: "Tri-set: rosca scott + paralelas + prancha", bm: false,
+          bi: ["Rosca scott ou inclinada", "Tríceps paralelas", "Prancha frontal"],
+          sets: [{ r: "12", c: "20" }], sets2: [{ r: "10", c: "0" }],
+          sets3: [{ r: "50", c: "" }], rir: "1", nota: "",
+        }],
+      }],
+      peso: [], cardio: [], dieta: [], bio: [],
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  app.setState({ histDoc: dia });
+  await app.viewHist();
+  const h = app.viewHtml;
+  assert.match(h, /Prancha frontal/, "o terceiro nome aparece");
+  assert.match(h, /S1 <b>50<\/b>/, "e a série dele, sem carga, aparece sem o '×'");
+  assert.match(h, /S1 <b>12×20<\/b>/);
+  assert.match(h, /S1 <b>10×0<\/b>/);
+});
+
+const TRI_DOC = {
+  data: "2026-11-26", treino: "D", semana: 1, foco: "Ombro + Braços + Abdômen",
+  ex: [{
+    nome: "Tri-set: rosca scott + paralelas + prancha", bm: false,
+    bi: ["Rosca scott ou inclinada", "Tríceps paralelas", "Prancha frontal"],
+    sets: [{ r: "12", c: "20" }], sets2: [{ r: "10", c: "0" }],
+    sets3: [{ r: "50", c: "" }], rir: "1", nota: "",
+  }],
+};
+
+/* A referência da sessão anterior é por bloco. Só a do primeiro deixava quem
+   abre o tri-set sem saber o que fez no segundo e no terceiro. */
+test("viewTreino: a sessão anterior aparece para cada lado do conjunto", async () => {
+  /* `ex` é indexado por POSIÇÃO no plano: o tri-set precisa cair no índice
+     dele, senão a tela procura a referência no exercício errado. */
+  const D = puro(TREINOS).D;
+  const i = D.ex.findIndex((e) => e.bi && e.bi.length === 3);
+  const ex = D.ex.map((e, k) => (k === i ? TRI_DOC.ex[0] : { nome: e.n, sets: [] }));
+  const app = carregaApp({
+    dadosDb: { treinos: [{ ...TRI_DOC, ex }], peso: [], cardio: [], dieta: [], bio: [] },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  await app.viewTreino("D");
+  const h = app.viewHtml;
+  TRI_DOC.ex[0].bi.forEach((n) => {
+    assert.match(h, new RegExp(`Última \\(${n}\\)`), `falta a referência de "${n}"`);
+  });
+});
+
+test("exportar: o texto traz um rótulo por lado do conjunto", async () => {
+  const app = carregaApp({
+    dadosDb: { treinos: [TRI_DOC], peso: [], cardio: [], dieta: [], bio: [] },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  await app.viewDados();
+  await app.clica("#cp");
+  const t = app.copiado;
+  assert.ok(t, "o botão de copiar precisa escrever algo");
+  TRI_DOC.ex[0].bi.forEach((n) => {
+    assert.ok(t.includes(n), `"${n}" não foi exportado`);
+  });
+  assert.match(t, /Prancha frontal: 50\b/, "a série sem carga sai sem o 'x'");
+  assert.match(t, /RIR 1/, "o RIR fecha o último lado, não cada um");
+  assert.equal((t.match(/RIR 1/g) || []).length, 1);
 });

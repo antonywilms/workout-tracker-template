@@ -21,7 +21,7 @@ test("plano: existem os 4 treinos A-D", () => {
 test("plano: nenhuma sessão perde exercício", () => {
   for (const L of LETRAS) {
     const cards = TREINOS[L].ex.length;
-    const exercicios = TREINOS[L].ex.reduce((n, e) => n + (e.bi ? 2 : 1), 0);
+    const exercicios = TREINOS[L].ex.reduce((n, e) => n + (e.bi ? e.bi.length : 1), 0);
     assert.ok(cards >= 5 && cards <= 7,
       `Treino ${L} tem ${cards} cards — fora do que a tela foi feita para mostrar`);
     assert.ok(exercicios >= 6,
@@ -59,21 +59,41 @@ test("plano: todo benchmark declara o alvo a segurar", () => {
   }
 });
 
-test("plano: todo bi-set declara exatamente 2 exercícios", () => {
+/* Bi-set tem 2 nomes, tri-set tem 3, e o nome do card tem que dizer qual é:
+   é por ele que quem lê a tabela do ciclo sabe quantos blocos esperar. */
+test("plano: o nome do conjunto bate com a quantidade de exercícios", () => {
+  const esperado = { "bi-set": 2, "tri-set": 3 };
   let encontrados = 0;
   for (const L of LETRAS) {
     TREINOS[L].ex.forEach((e) => {
-      if (!/bi-set/i.test(e.n)) {
-        assert.equal(e.bi, undefined, `"${e.n}" não é bi-set mas tem .bi`);
+      const m = /^(bi-set|tri-set)/i.exec(e.n);
+      if (!m) {
+        assert.equal(e.bi, undefined, `"${e.n}" não é conjunto mas tem .bi`);
         return;
       }
       encontrados++;
-      assert.ok(Array.isArray(e.bi), `bi-set "${e.n}" sem .bi`);
-      assert.equal(e.bi.length, 2, `bi-set "${e.n}" precisa de 2 nomes`);
-      e.bi.forEach((n) => assert.ok(n && n.length > 3));
+      const n = esperado[m[1].toLowerCase()];
+      assert.ok(Array.isArray(e.bi), `"${e.n}" sem .bi`);
+      assert.equal(e.bi.length, n, `"${e.n}" precisa de ${n} nomes`);
+      e.bi.forEach((x) => assert.ok(x && x.length > 3));
     });
   }
-  assert.ok(encontrados >= 1, "o plano precisa de ao menos um bi-set para a regra valer");
+  assert.ok(encontrados >= 1, "o plano precisa de ao menos um conjunto para a regra valer");
+});
+
+/* `sc` aponta blocos SEM campo de carga. Índice fora da lista de nomes seria
+   uma marca que não pega bloco nenhum — e a prancha voltaria a pedir peso. */
+test("plano: sc aponta para um bloco que existe", () => {
+  for (const L of LETRAS) {
+    TREINOS[L].ex.forEach((e) => {
+      if (!e.sc) return;
+      assert.ok(Array.isArray(e.sc), `"${e.n}": sc precisa ser lista`);
+      e.sc.forEach((b) => {
+        assert.ok(Number.isInteger(b) && b >= 0 && b < (e.bi ? e.bi.length : 1),
+          `"${e.n}": sc aponta para o bloco ${b}, que não existe`);
+      });
+    });
+  }
 });
 
 test("plano: nenhum benchmark é bi-set", () => {

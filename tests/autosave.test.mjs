@@ -267,3 +267,36 @@ test("a nuvem é um SVG de contorno, não emoji", () => {
   const codigo = html.replace(/\/\*[\s\S]*?\*\//g, "");   // sem comentários
   assert.doesNotMatch(codigo, /☁/, "o emoji não pode voltar ao markup");
 });
+
+/* =========================================================
+   Tri-set: o terceiro bloco grava em sets3
+   ========================================================= */
+test("tri-set: o terceiro bloco é gravado em sets3", async () => {
+  const app = carregaApp({ dadosDb: { treinos: [], peso: [], cardio: [], dieta: [] } });
+  await new Promise((r) => setTimeout(r, 0));
+  await app.viewTreino("D");
+  const D = puro(app.TREINOS).D;
+  const i = D.ex.findIndex((e) => e.bi && e.bi.length === 3);
+  assert.ok(i >= 0, "o plano precisa de um tri-set para a regra valer");
+  app.inputs(`[data-e="${i}"][data-b="0"][data-s="0"][data-f="r"]`)[0].digita("12");
+  app.inputs(`[data-e="${i}"][data-b="2"][data-s="0"][data-f="r"]`)[0].digita("50");
+  await app.flushAuto();
+  const ex = app.gravado("treinos")[HOJE + "_D"].ex[i];
+  assert.equal(ex.sets[0].r, "12");
+  assert.equal(ex.sets3[0].r, "50", "sem sets3 o terceiro lado do tri-set se perdia ao salvar");
+  assert.equal(ex.sets3[0].c, "", "o bloco sem carga grava o campo vazio, não um peso inventado");
+  assert.equal(ex.bi.length, 3, "os três nomes viajam no documento");
+});
+
+test("tri-set: só o terceiro bloco preenchido já marca o treino", async () => {
+  const app = carregaApp({ dadosDb: { treinos: [], peso: [], cardio: [], dieta: [] } });
+  await new Promise((r) => setTimeout(r, 0));
+  await app.viewTreino("D");
+  const D = puro(app.TREINOS).D;
+  const i = D.ex.findIndex((e) => e.sc);
+  app.inputs(`[data-e="${i}"][data-b="${D.ex[i].sc[0]}"][data-s="0"][data-f="r"]`)[0].digita("45");
+  await app.flushAuto();
+  const doc = app.gravado("treinos")[HOJE + "_D"];
+  assert.ok(doc, "a prancha sozinha é exercício feito");
+  assert.deepEqual(puro(app.exComRegistro(doc))[i], true);
+});

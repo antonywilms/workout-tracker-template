@@ -36,6 +36,15 @@ duplicar.
       "sets":  [ {"r": "12", "c": "50"} ],         // 1º exercício
       "sets2": [ {"r": "10", "c": "15"} ],         // 2º exercício
       "rir": "1"
+    },
+    {
+      "nome": "Tri-set: rosca scott + paralelas + prancha",
+      "bm": false,
+      "bi": ["Rosca scott ou inclinada", "Tríceps paralelas", "Prancha frontal"],
+      "sets":  [ {"r": "12", "c": "20"} ],
+      "sets2": [ {"r": "10", "c": "0"} ],
+      "sets3": [ {"r": "50", "c": ""} ],           // bloco sem carga: só tempo
+      "rir": "1"
     }
   ],
   "obs": "ombro esquerdo travando",
@@ -46,8 +55,9 @@ duplicar.
 | Campo    | Observação                                                        |
 |----------|-------------------------------------------------------------------|
 | `r`, `c` | **Strings**, não números. Preservam o que foi digitado, incluindo vazio |
-| `sets2`  | Só existe em bi-set. Código legado testa `if (e.sets2)`           |
-| `bi`     | Nomes dos dois exercícios, na ordem                               |
+| `sets2`, `sets3` | Um por nome extra do conjunto. Código testa `if (e.sets2)` — campo novo nunca renomeia o antigo |
+| `bi`     | Nomes dos exercícios do conjunto, na ordem: 2 num bi-set, 3 num tri-set |
+| `c` vazio | Bloco marcado em `sc` no plano (prancha) não tem campo de carga: grava `""`, nunca some |
 | `rir`    | Repetições na reserva da última série. String, pode ser `""`      |
 | `ts`     | `Date.now()` da gravação                                          |
 

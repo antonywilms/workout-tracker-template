@@ -462,6 +462,14 @@ const ATALHOS_MIN=[20,30,35,40,45,60];
    bike de musculação. Azul: separa das duas e do verde do tênis. */
 const COR_TIPO={Bike:"#2563EB","Tênis":"#1D9E75",Outro:"#7C3AED"};
 /* Uma letra por tipo, para a tira do treino dizer o que foi feito no dia. */
+/* Um exercício com `bi` tem um bloco de séries por nome: 2 num bi-set, 3 num
+   tri-set. As chaves no documento são sets, sets2, sets3 — nunca renomeadas,
+   só acrescentadas, para documento antigo continuar válido. `sc` lista os
+   blocos SEM campo de carga (prancha é tempo, não peso). */
+const nBlocos=e=>(e&&e.bi)?e.bi.length:1;
+const chaveSets=b=>b?"sets"+(b+1):"sets";
+const semCarga=(e,b)=>!!(e&&e.sc&&e.sc.indexOf(b)>=0);
+
 const SIGLA_CARDIO={Bike:"B","Tênis":"T",Outro:"O"};
 /* A sigla de uma sessão: B, T, ou a inicial do nome quando o tipo é "Outro" —
    "Natação" vira N, que diz na tira o que um "O" genérico não dizia. Tipo
@@ -816,27 +824,35 @@ async function viewTreino(L){
     const usarPh=(h2,a2,pad)=>!h2&&a2?esc(a2):pad;
     const usarPrev=(h2,a2)=>!h2&&a2?` data-prev="${esc(a2)}"`:"";
     const clPrev=(h2,a2)=>!h2&&a2?" prev":"";
+    const blocos=nBlocos(e);
     const temAnterior=prevA&&(
-      (prevA.sets||[]).some(x=>x&&(x.r||x.c))||(prevA.sets2||[]).some(x=>x&&(x.r||x.c))||
+      Array.from({length:blocos},(_,b)=>prevA[chaveSets(b)]||[])
+        .some(a2=>a2.some(x=>x&&(x.r||x.c)))||
       (prevA.rir!=null&&prevA.rir!==""));
-    if(prevA&&prevA.sets)h+=`<div class="ult">Última${e.bi?" ("+esc(e.bi[0])+")":""}: ${resumo(prevA.sets)}${
-      e.bi&&prevA.sets2?`<br>Última (${esc(e.bi[1])}): ${resumo(prevA.sets2)}`:""}${
+    if(prevA&&prevA.sets)h+=`<div class="ult">${
+      Array.from({length:blocos},(_,b)=>{
+        const a2=prevA[chaveSets(b)];
+        return (b===0||a2)?`Última${e.bi?" ("+esc(e.bi[b])+")":""}: ${resumo(a2||[])}`:""})
+        .filter(Boolean).join("<br>")}${
       temAnterior?`<button class="usar" data-usa="${i}">usar</button>`:""}</div>`;
     const bloco=(b)=>{
       let o=e.bi?`<div class="sub${b?" b2":""}">${esc(e.bi[b])}</div>`:"";
       o+='<div class="sets">';
+      /* Bloco sem carga (prancha) mostra só o campo de tempo: campo de peso
+         ali é campo que nunca se preenche, e a tela fica pedindo um número
+         que não existe. */
+      const sc=semCarga(e,b);
       for(let k=0;k<e.s;k++){
-        const arrH=b?(hojeEx&&hojeEx.sets2):(hojeEx&&hojeEx.sets);
-        const arrA=b?(prevA&&prevA.sets2):(prevA&&prevA.sets);
+        const arrH=hojeEx&&hojeEx[chaveSets(b)];
+        const arrA=prevA&&prevA[chaveSets(b)];
         const vh=arrH&&arrH[k]?arrH[k]:{}, va=arrA&&arrA[k]?arrA[k]:{};
         o+=`<div class="set"><span class="lb">S${k+1}</span>
-          <input class="f1${clPrev(vh.r,va.r)}" type="text" inputmode="numeric" placeholder="${usarPh(vh.r,va.r,"reps")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="r"${usarPrev(vh.r,va.r)} value="${usarVal(vh.r)}">
-          <span class="x">×</span>
+          <input class="f1${clPrev(vh.r,va.r)}" type="text" inputmode="numeric" placeholder="${usarPh(vh.r,va.r,sc?"segundos":"reps")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="r"${usarPrev(vh.r,va.r)} value="${usarVal(vh.r)}">
+          ${sc?'<span class="u">s</span>':`<span class="x">×</span>
           <input class="f2${clPrev(vh.c,va.c)}" type="text" inputmode="decimal" placeholder="${usarPh(vh.c,va.c,"carga")}" data-e="${i}" data-b="${b}" data-s="${k}" data-f="c"${usarPrev(vh.c,va.c)} value="${usarVal(vh.c)}">
-          <span class="u">kg</span></div>`}
+          <span class="u">kg</span>`}</div>`}
       return o+'</div>'};
-    h+=bloco(0);
-    if(e.bi)h+=bloco(1);
+    for(let b=0;b<blocos;b++)h+=bloco(b);
     const rirH=hojeEx&&hojeEx.rir!=null?hojeEx.rir:"";
     const rirA=prevA&&prevA.rir!=null?prevA.rir:"";
     h+=`<div class="rir"><label for="rir${i}">RIR da última série</label>
@@ -1438,7 +1454,10 @@ function temRegistro(campos){
 function exComRegistro(o){
   const serie=a=>(a||[]).some(x=>x&&[x.r,x.c].some(v=>{
     const n=num(v);return n!=null&&n!==0}));
-  return ((o&&o.ex)||[]).map(e=>serie(e&&e.sets)||serie(e&&e.sets2))}
+  /* Qualquer bloco com série conta: o tri-set pode ter sido feito e só o
+     terceiro bloco preenchido. */
+  return ((o&&o.ex)||[]).map(e=>
+    Object.keys(e||{}).some(k=>/^sets\d*$/.test(k)&&serie(e[k])))}
 
 /* Lê a tela e monta o documento do treino. Usada pelo autosave E pelo botão
    Salvar, para os dois gravarem exatamente a mesma coisa. */
@@ -1451,7 +1470,8 @@ function coletaTreino(t,L){
     const campo=(f)=>{const el=view.querySelector(`input[data-e="${i}"][data-f="${f}"]`);
       return el?el.value.trim():""};
     const o={nome:e.n,bm:!!e.bm,sets:pega(i,0),rir:campo("rir"),nota:campo("nota")};
-    if(e.bi){o.bi=e.bi.slice();o.sets2=pega(i,1)}
+    if(e.bi){o.bi=e.bi.slice();
+      for(let b=1;b<e.bi.length;b++)o[chaveSets(b)]=pega(i,b)}
     return o});
   const ob=$("#obs");
   return{data:hoje(),treino:L,semana:semana(),foco:t.foco,ex,
@@ -1510,7 +1530,8 @@ async function viewHist(){
         h+=`<div class="card${e.bm?" bm":""}">
           <div style="font-weight:600;font-size:14px">${esc(e.nome)}${e.bm?' <span class="tag">BENCHMARK</span>':""}</div>
           ${linhasHist(e.sets,e.bi?e.bi[0]:null,0)}
-          ${e.sets2?linhasHist(e.sets2,e.bi?e.bi[1]:null,1):""}
+          ${(e.bi||[]).slice(1).map((n,b)=>e[chaveSets(b+1)]
+            ?linhasHist(e[chaveSets(b+1)],n,1):"").join("")}
           ${e.rir!==""&&e.rir!=null?`<div style="font-size:12px;color:var(--muted);margin-top:8px">RIR da última série: <b>${esc(e.rir)}</b></div>`:""}
           ${e.nota?`<div class="notah">${esc(e.nota)}</div>`:""}
         </div>`});
@@ -1863,8 +1884,11 @@ async function viewDados(){
       t+=`\n${x.data} · Treino ${x.treino} · semana ${x.semana}\n`;
       (x.ex||[]).forEach(e=>{
         const fmt=a=>(a||[]).filter(y=>y&&y.r).map(y=>y.r+(y.c?"x"+y.c:"")).join(" / ")||"—";
-        if(e.sets2){t+=`  ${e.bi?e.bi[0]:e.nome+" (1)"}: ${fmt(e.sets)}\n`;
-          t+=`  ${e.bi?e.bi[1]:e.nome+" (2)"}: ${fmt(e.sets2)}${e.rir!==""&&e.rir!=null?"  RIR "+e.rir:""}\n`}
+        const chaves=Object.keys(e).filter(k=>/^sets\d*$/.test(k)).sort();
+        if(chaves.length>1){chaves.forEach((k,b)=>{
+          const rot=e.bi&&e.bi[b]?e.bi[b]:e.nome+" ("+(b+1)+")";
+          const fim=b===chaves.length-1&&e.rir!==""&&e.rir!=null?"  RIR "+e.rir:"";
+          t+=`  ${rot}: ${fmt(e[k])}${fim}\n`})}
         else t+=`  ${e.nome}: ${fmt(e.sets)}${e.rir!==""&&e.rir!=null?"  RIR "+e.rir:""}\n`});
       if(x.obs)t+=`  obs: ${x.obs}\n`});
     t+="\nPESO\n";pes.sort((a,b)=>a.data<b.data?1:-1).forEach(p=>{t+=`${p.data}: ${p.peso}\n`});

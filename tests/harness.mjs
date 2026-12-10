@@ -255,7 +255,10 @@ export function carregaApp(opts = {}) {
     CSS: { supports: () => !opts.semDvh },
     addEventListener: (ev, fn) => { (ouvintes[ev] = ouvintes[ev] || []).push(fn) },
     removeEventListener: () => {},
-    navigator: { vibrate: () => true, clipboard: { writeText: async () => {} } },
+    /* O texto copiado é guardado: sem isso o único caminho de exportação do
+       app não tinha como ser conferido, e mutação nele escapava. */
+    navigator: { vibrate: () => true,
+      clipboard: { writeText: async (t) => { ctx.__copiado = t } } },
     location: { href: "about:blank" },
     console,
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -325,6 +328,8 @@ export function carregaApp(opts = {}) {
   return {
     ...api,
     ctx,
+    /** O último texto copiado para a área de transferência. */
+    get copiado() { return ctx.__copiado; },
     doc,
     localStorage: ls,
     css: mStyle ? mStyle[1] : "",
