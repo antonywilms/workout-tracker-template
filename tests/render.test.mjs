@@ -123,11 +123,13 @@ test("viewTreino: cada série tem campo de reps e de carga", async () => {
   assert.equal(reps, esperado);
 });
 
-test("viewTreino D: cada nome do conjunto ganha o próprio bloco de séries", async () => {
+test("viewTreino: cada nome do conjunto ganha o próprio bloco de séries", async () => {
+  const plano = puro(TREINOS);
+  const L = Object.keys(plano).find((k) => plano[k].ex.some((e) => e.bi)) || "A";
   const app = await comDados();
-  await app.viewTreino("D");
+  await app.viewTreino(L);
   const h = app.viewHtml;
-  const D = puro(TREINOS).D;
+  const D = plano[L];
   const esperado = D.ex.reduce((n, e) => n + e.s * (e.bi ? e.bi.length : 1), 0);
   assert.equal((h.match(/data-f="r"/g) || []).length, esperado,
     "um bloco por nome: contar 2 num tri-set deixaria o terceiro sem tela");
@@ -142,11 +144,14 @@ test("viewTreino D: cada nome do conjunto ganha o próprio bloco de séries", as
 /* A prancha é tempo, não peso: campo de carga ali é campo que nunca se
    preenche. É por bloco, não pelo exercício — os outros dois lados do
    tri-set continuam com carga. */
-test("viewTreino D: o bloco sem carga mostra só o campo de tempo", async () => {
+test("viewTreino: o bloco sem carga mostra só o campo de tempo", async (t) => {
+  const plano = puro(TREINOS);
+  const L = Object.keys(plano).find((k) => plano[k].ex.some((e) => e.sc));
+  if (!L) return t.skip("este plano não tem bloco sem carga");
   const app = await comDados();
-  await app.viewTreino("D");
+  await app.viewTreino(L);
   const h = app.viewHtml;
-  const D = puro(TREINOS).D;
+  const D = plano[L];
   const i = D.ex.findIndex((e) => e.sc);
   const b = D.ex[i].sc[0];
   const campo = (f, bl) => new RegExp(`data-e="${i}" data-b="${bl}" data-s="0" data-f="${f}"`);
@@ -854,19 +859,26 @@ const TRI_DOC = {
 
 /* A referência da sessão anterior é por bloco. Só a do primeiro deixava quem
    abre o tri-set sem saber o que fez no segundo e no terceiro. */
-test("viewTreino: a sessão anterior aparece para cada lado do conjunto", async () => {
+test("viewTreino: a sessão anterior aparece para cada lado do conjunto", async (t) => {
   /* `ex` é indexado por POSIÇÃO no plano: o tri-set precisa cair no índice
      dele, senão a tela procura a referência no exercício errado. */
-  const D = puro(TREINOS).D;
+  const plano = puro(TREINOS);
+  const L = Object.keys(plano).find((k) =>
+    plano[k].ex.some((e) => e.bi && e.bi.length === 3));
+  if (!L) return t.skip("este plano não tem tri-set");
+  const D = plano[L];
   const i = D.ex.findIndex((e) => e.bi && e.bi.length === 3);
-  const ex = D.ex.map((e, k) => (k === i ? TRI_DOC.ex[0] : { nome: e.n, sets: [] }));
+  /* `ex` é indexado por POSIÇÃO no plano: o conjunto do fixture tem que cair
+     no índice dele, senão a tela procura a referência no exercício errado. */
+  const ex = D.ex.map((e, k) => (k === i
+    ? { ...TRI_DOC.ex[0], bi: e.bi.slice() } : { nome: e.n, sets: [] }));
   const app = carregaApp({
-    dadosDb: { treinos: [{ ...TRI_DOC, ex }], peso: [], cardio: [], dieta: [], bio: [] },
+    dadosDb: { treinos: [{ ...TRI_DOC, treino: L, ex }], peso: [], cardio: [], dieta: [], bio: [] },
   });
   await new Promise((r) => setTimeout(r, 0));
-  await app.viewTreino("D");
+  await app.viewTreino(L);
   const h = app.viewHtml;
-  TRI_DOC.ex[0].bi.forEach((n) => {
+  D.ex[i].bi.forEach((n) => {
     assert.match(h, new RegExp(`Última \\(${n}\\)`), `falta a referência de "${n}"`);
   });
 });
