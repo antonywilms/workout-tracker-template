@@ -277,6 +277,46 @@ test("dieta: a tira colore os dias por aderência e deixa abrir cada um", async 
   assert.match(h, /\+150/, "extras do dia aparecem na célula");
 });
 
+/* A tira é o ÚNICO caminho para editar outro dia na aba Dieta. Célula sem
+   registro e sem `click` deixava o dia que ficou para trás inalcançável —
+   e é justamente o dia em branco que se precisa abrir para preencher. */
+test("dieta: dia em branco também abre", async () => {
+  const a = await comTudo({ aba: "dieta", dietaSub: "dia", dietaDia: null, dietaDoc: null });
+  await a.viewDieta();
+  const h = a.viewHtml;
+  const dias = puro(app.diasDaSemana(1));
+  dias.forEach((d) => {
+    assert.match(h, new RegExp(`data-abre="${d}"`), `${d} precisa abrir, com ou sem registro`);
+  });
+  /* A classe do botão vem ANTES de data-dia no markup: cortar a partir dele
+     deixa a classe de fora, e a asserção passa sem olhar nada. */
+  const botao = (d) => {
+    const m = new RegExp(`<button class="([^"]*)"[^>]*data-dia="${d}"[^>]*>([\\s\\S]*?)</button>`).exec(h);
+    assert.ok(m, `célula de ${d} não encontrada`);
+    return { classe: m[1], dentro: m[2] };
+  };
+  const vazio = dias.find((d) => botao(d).dentro.includes('class="vz"'));
+  assert.ok(vazio, "o fixture precisa de um dia em branco para a regra valer");
+  assert.doesNotMatch(botao(vazio).classe, /\bon\b/,
+    "o dia em branco continua com a cara de célula vazia, não colorido");
+  assert.match(botao(dias.find((d) => !botao(d).dentro.includes('class="vz"'))).classe, /\bon\b/,
+    "e o dia com registro segue preenchido — a asserção acima prova algo");
+});
+
+test("dieta: clicar num dia em branco abre aquele dia para edição", async () => {
+  const a = await comTudo({ aba: "dieta", dietaSub: "dia", dietaDia: null, dietaDoc: null });
+  await a.viewDieta();
+  const dias = puro(app.diasDaSemana(1));
+  const h = a.viewHtml;
+  const vazio = dias.find((d) => {
+    const m = new RegExp(`data-dia="${d}"[^>]*>([\\s\\S]*?)</button>`).exec(h);
+    return m && m[1].includes('class="vz"');
+  });
+  assert.ok(vazio, "o fixture precisa de um dia em branco");
+  await a.clicaNa(`[data-abre="${vazio}"]`);
+  assert.equal(a.state().dietaDia, vazio, "o dia em branco vira o dia aberto");
+});
+
 test("dieta: abrir outro dia troca o conteúdo e avisa que não é hoje", async () => {
   const a = await comTudo({ aba: "dieta", dietaSub: "dia", dietaDia: "2026-12-01", dietaDoc: null });
   await a.viewDieta();

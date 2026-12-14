@@ -1771,7 +1771,13 @@ function htmlDia(d,s,reg,alvo,todas){
   /* o dia aberto pode ter edições ainda não gravadas: ele prevalece */
   const docs=todas.filter(x=>x&&diasSV.indexOf(x.data)>=0&&x.data!==d.data);
   if(diasSV.indexOf(d.data)>=0)docs.push(d);
+  /* TODO dia da semana abre, mesmo em branco. A tira da dieta é o único
+     caminho para editar outro dia, então célula sem registro e sem `click`
+     deixava o dia que ficou para trás inalcançável — justamente o dia que
+     mais precisa ser preenchido depois. Quem tem registro ganha texto e cor
+     por cima; o resto continua com a cara de célula vazia. */
   const cels={};
+  diasSV.forEach(dia=>{cels[dia]={click:dia}});
   docs.forEach(x=>{const r=resumoDieta(x);
     if(r)cels[x.data]={txt:r.txt,cor:r.cor,click:x.data,
       sub:(x.extras||[]).length?"+"+(x.extras||[]).reduce((b,e)=>b+(e.k||0),0):""}});
