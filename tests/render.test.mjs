@@ -317,7 +317,7 @@ test("dieta: cancelar 'fora do plano' não registra nada", async () => {
 test("peso e cardio renderizam com os dados carregados", async () => {
   const app = await comDados();
   await app.viewPeso();
-  assert.match(app.viewHtml, /Peso de hoje/);
+  assert.match(app.viewHtml, /Salvar peso/);
   assert.match(app.viewHtml, /80\.8|80,8/);
 
   await app.viewCardio();
@@ -898,4 +898,83 @@ test("exportar: o texto traz um rótulo por lado do conjunto", async () => {
   assert.match(t, /Prancha frontal: 50\b/, "a série sem carga sai sem o 'x'");
   assert.match(t, /RIR 1/, "o RIR fecha o último lado, não cada um");
   assert.equal((t.match(/RIR 1/g) || []).length, 1);
+});
+
+/* =========================================================
+   Peso: o dia da pesagem é escolhido, não é sempre hoje
+   ========================================================= */
+const ONTEM = "2026-11-29";
+
+async function naAbaPeso(peso = [], agora) {
+  const a = carregaApp({
+    dadosDb: { treinos: [], peso, cardio: [], dieta: [], bio: [] },
+    ...(agora ? { agora } : {}),
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  a.setState({ aba: "peso", pesoSub: "diario" });
+  await a.viewPeso();
+  return a;
+}
+
+/* Relógio na semana 2 para o dia escolhido cair numa semana DIFERENTE da de
+   hoje: com os dois na mesma semana, gravar a semana errada passa batido. */
+const NA_SEMANA_2 = "2026-12-09T12:00:00Z";
+
+test("peso: o formulário tem campo de data, limitado a hoje", async () => {
+  const a = await naAbaPeso();
+  const h = a.viewHtml;
+  assert.match(h, new RegExp(`id="pd" type="date" value="${HOJE}" max="${HOJE}"`),
+    "abre no dia de hoje e não deixa escolher o futuro");
+});
+
+test("peso: trocar o dia traz o peso já gravado dele", async () => {
+  const a = await naAbaPeso([{ data: ONTEM, semana: 1, peso: 79.4 }]);
+  const pv = a.inputs("#pv")[0], pd = a.inputs("#pd")[0];
+  assert.equal(pv.value, "", "hoje ainda não tem pesagem");
+  pd.value = ONTEM;
+  await pd.onchange();
+  assert.equal(pv.value, "79.4", "o campo mostra o que já está gravado naquele dia");
+});
+
+test("peso: salvar grava no dia escolhido, com a semana daquele dia", async () => {
+  const a = await naAbaPeso([], NA_SEMANA_2);
+  const hoje = puro(a.hoje()), outro = "2026-12-06";
+  assert.notEqual(puro(a.semana(outro)), puro(a.semana(hoje)),
+    "o fixture precisa de dois dias em semanas diferentes");
+  a.inputs("#pd")[0].value = outro;
+  a.inputs("#pv")[0].value = "79,1";
+  await a.clica("#ps");
+  const g = a.gravado("peso");
+  assert.ok(g[outro], "o registro vai para o dia escolhido, não para hoje");
+  assert.equal(g[outro].peso, 79.1);
+  assert.equal(g[outro].data, outro);
+  assert.equal(g[outro].semana, puro(a.semana(outro)),
+    "a semana é a do dia pesado — gravar a de hoje falsearia o resumo da semana");
+  assert.equal(g[hoje], undefined, "e hoje continua sem registro");
+});
+
+test("peso: dia no futuro não grava", async () => {
+  const a = await naAbaPeso();
+  a.inputs("#pd")[0].value = "2026-12-25";
+  a.inputs("#pv")[0].value = "79,1";
+  await a.clica("#ps");
+  assert.equal(Object.keys(a.gravado("peso")).length, 0, "peso de amanhã não existe");
+});
+
+test("peso: a tira escolhe o dia, inclusive em branco", async () => {
+  /* Quarta da semana 2: a semana tem dois dias passados em branco além do que
+     tem registro — com um dia só, "todo dia abre" e "só dia com registro
+     abre" dariam o mesmo resultado. */
+  const a = await naAbaPeso([{ data: "2026-12-07", semana: 2, peso: 78.8 }], NA_SEMANA_2);
+  const hoje = puro(a.hoje()), h = a.viewHtml;
+  const passados = puro(a.diasDaSemana(2)).filter((x) => x <= hoje);
+  assert.ok(passados.length >= 3, "o fixture precisa de mais de um dia passado");
+  passados.forEach((x) => assert.match(h, new RegExp(`data-abre="${x}"`),
+    `${x} precisa escolher a data, com ou sem registro`));
+  const brancos = passados.filter((x) => x !== "2026-12-07");
+  assert.ok(brancos.length >= 2, "e de mais de um dia em branco");
+  assert.doesNotMatch(h, /data-abre="2026-12-13"/, "dia futuro da semana não abre");
+  await a.clicaNa(`[data-abre="${brancos[0]}"]`);
+  assert.equal(a.inputs("#pd")[0].value, brancos[0],
+    "tocar num dia em branco escreve a data no formulário");
 });

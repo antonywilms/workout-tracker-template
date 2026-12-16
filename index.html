@@ -1141,13 +1141,22 @@ async function htmlDiario(){
   const sem=pes.filter(p=>p&&p.peso!=null&&diasSV.indexOf(p.data)>=0);
   const med=sem.length?sem.reduce((a,p)=>a+p.peso,0)/sem.length:null;
   const meta=METAS_SEM[sv-1];
-  let h=`<div class="card"><div class="hint" style="margin:0 0 8px">Peso de hoje · ${fmtD(d)} · em jejum, após o banheiro</div>
+  /* A data é um campo, não `hoje()` fixo: esquecer de pesar e lançar no dia
+     seguinte é rotina, e sem isso o registro ia parar no dia errado — ou não
+     ia. O futuro fica de fora porque peso de amanhã não existe. */
+  let h=`<div class="card"><div class="hint" style="margin:0 0 8px">Em jejum, após o banheiro</div>
+    <div class="fld" style="margin-bottom:12px"><label for="pd">Dia da pesagem</label>
+      <input id="pd" type="date" value="${d}" max="${d}"></div>
     <div class="big"><input id="pv" type="text" inputmode="decimal" placeholder="00.0" value="${atual&&atual.peso!=null?atual.peso:""}"></div>
     <div class="sp"></div><button class="btn" id="ps">Salvar peso</button></div>
     `;
+  /* Todo dia da semana abre, como na dieta: tocar no dia escolhe a data do
+     formulário. Célula sem registro continua com a cara de vazia. */
   const cels={};
+  diasSV.forEach(dia=>{if(dia<=d)cels[dia]={click:dia}});
   pes.forEach(p=>{if(p&&p.peso!=null&&diasSV.indexOf(p.data)>=0)
-    cels[p.data]={txt:p.peso.toFixed(1).replace(".",","),cor:"var(--accent)"}});
+    cels[p.data]={txt:p.peso.toFixed(1).replace(".",","),cor:"var(--accent)",
+      click:p.data<=d?p.data:null}});
   h+=seletorSemana(sv)+`<div class="card">${tiraSemana(sv,cels)}
     <div class="sp"></div><div class="row">
       <div class="stat" style="flex:1"><div class="v">${med!=null?med.toFixed(1):"—"}</div><div class="k">média (${sem.length}/7)</div></div>
@@ -1190,13 +1199,26 @@ async function viewPeso(){
   view.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{pesoSub=b.dataset.ps;bioMsg="";render()});
   wireSemana();
 
+  /* Trocar o dia traz o peso já gravado dele para o campo, por manipulação
+     pontual: `render()` aqui jogaria a data escolhida fora. */
+  const pd=$("#pd"), pv=$("#pv");
+  const diaPeso=()=>(pd&&pd.value)||d;
+  if(pd&&pv)pd.onchange=async()=>{
+    const alvo=diaPeso();
+    const reg=(await ler("peso")).find(p=>p&&p.data===alvo&&p.peso!=null);
+    pv.value=reg?String(reg.peso):"";
+    const t=$("#psRot");if(t)t.textContent=alvo===d?"hoje":fmtD(alvo)};
+
   const ps=$("#ps");
   if(ps)ps.onclick=async()=>{
-    const v=num($("#pv").value);
+    const v=num(pv?pv.value:"");
     if(v==null||v<40||v>160)return toast("Peso inválido");
+    const alvo=diaPeso();
+    if(alvo>d)return toast("Não dá para registrar um dia que ainda não chegou");
     ps.disabled=true;ps.textContent="Salvando…";
-    await salvar("peso",d,{data:d,semana:s,peso:v,ts:Date.now()});invalida("peso");
-    toast("Peso salvo");render()};
+    await salvar("peso",alvo,{data:alvo,semana:semana(alvo),peso:v,ts:Date.now()});
+    invalida("peso");
+    toast(alvo===d?"Peso salvo":"Peso de "+fmtD(alvo)+" salvo");render()};
 
   const bf=$("#bioFoto"), bfile=$("#bioFile");
   if(bf&&bfile){
@@ -1226,6 +1248,13 @@ async function viewPeso(){
              :"Não consegui ler a imagem. Preencha à mão.";
       }
       render()}}
+
+  view.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{
+    const pdx=$("#pd");
+    if(!pdx)return;
+    pdx.value=b.dataset.abre;
+    if(pdx.onchange)pdx.onchange();
+    pdx.focus()});
 
   const bc=$("#bioCmp");
   if(bc)bc.onchange=()=>{bioBase=bc.value;render()};

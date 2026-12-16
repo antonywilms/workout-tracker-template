@@ -166,7 +166,7 @@ test("peso: as duas sub-abas existem e Diário continua funcionando", async () =
   await a.viewPeso();
   assert.match(a.viewHtml, /data-ps="diario"/);
   assert.match(a.viewHtml, /data-ps="balanca"/);
-  assert.match(a.viewHtml, /Peso de hoje/);
+  assert.match(a.viewHtml, /Salvar peso/);
   assert.match(a.viewHtml, /82\.4|82,4/);
 });
 

@@ -392,7 +392,7 @@ test("navbar: limpaNavegacao zera todo o estado de sub-tela", async () => {
   a.limpaNavegacao();
   a.setState({ aba: "peso", pesoSub: "diario" });
   await a.render();
-  assert.match(a.viewHtml, /Peso de hoje/, "a aba clicada é a que aparece");
+  assert.match(a.viewHtml, /Salvar peso/, "a aba clicada é a que aparece");
 });
 
 test("histórico do dia: mostra treino E cardio juntos", async () => {
