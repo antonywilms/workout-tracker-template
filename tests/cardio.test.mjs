@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carregaApp, puro } from "./harness.mjs";
+import { carregaApp, puro, HOJE } from "./harness.mjs";
 
 const app = carregaApp();
 const { META_CARDIO, COR_TIPO } = app;
@@ -257,8 +257,9 @@ test("acumulado do ciclo: bike e tênis aparecem separados", async () => {
 /* =========================================================
    "Outro": o campo do nome do exercício
    ========================================================= */
-async function abaCardio(est = {}, dados = {}) {
-  const a = carregaApp({ dadosDb: { treinos: [], peso: [], cardio: [], dieta: [], bio: [], ...dados } });
+async function abaCardio(est = {}, dados = {}, agora) {
+  const a = carregaApp({ dadosDb: { treinos: [], peso: [], cardio: [], dieta: [], bio: [], ...dados },
+    ...(agora ? { agora } : {}) });
   await new Promise((r) => setTimeout(r, 0));
   a.setState({ aba: "cardio", cardioEdit: null, cardioTipo: "Bike", ...est });
   await a.viewCardio();
@@ -411,4 +412,87 @@ test("cores: Outro tem cor própria, não o cinza nem a de outro tipo", async ()
   assert.notEqual(COR_TIPO.Outro, COR_TIPO["Tênis"]);
   assert.ok(!/^#8{1,2}8/.test(COR_TIPO.Outro),
     "cinza não é cor de tipo: a célula não se distinguia do dia vazio");
+});
+
+/* =========================================================
+   O dia da sessão é escolhido, não é sempre hoje
+   ========================================================= */
+const NA_SEMANA_2 = "2026-12-09T12:00:00Z";
+
+test("cardio: o formulário tem campo de data, limitado a hoje", async () => {
+  const a = await abaCardio();
+  const hoje = puro(a.hoje());
+  assert.match(a.viewHtml, new RegExp(`id="cd" type="date" value="${hoje}" max="${hoje}"`),
+    "abre no dia de hoje e não deixa escolher o futuro");
+});
+
+test("cardio: salvar grava no dia escolhido, com a semana daquele dia", async () => {
+  const a = await abaCardio({}, {}, NA_SEMANA_2);
+  const hoje = puro(a.hoje()), outro = "2026-12-06";
+  assert.notEqual(puro(a.semana(outro)), puro(a.semana(hoje)),
+    "o fixture precisa de dois dias em semanas diferentes");
+  a.inputs("#cd")[0].value = outro;
+  a.inputs("#cm")[0].value = "45";
+  await a.clica("#cs");
+  const docs = Object.entries(a.gravado("cardio"));
+  assert.equal(docs.length, 1);
+  const [id, doc] = docs[0];
+  assert.ok(id.startsWith(outro + "_"), "a data entra no id do documento");
+  assert.equal(doc.data, outro, "e no campo data");
+  assert.equal(doc.semana, puro(a.semana(outro)),
+    "a semana é a do dia pedalado — a de hoje falsearia o resumo da semana");
+});
+
+test("cardio: dia no futuro não grava", async () => {
+  const a = await abaCardio();
+  a.inputs("#cd")[0].value = "2026-12-25";
+  a.inputs("#cm")[0].value = "45";
+  await a.clica("#cs");
+  assert.equal(Object.keys(a.gravado("cardio")).length, 0);
+});
+
+test("cardio: na edição o campo abre no dia da sessão", async () => {
+  const sessao = { _id: "2026-11-29_Bike_zzz", data: "2026-11-29", semana: 1,
+    tipo: "Bike", min: 30, ts: 1 };
+  const a = await abaCardio({ cardioEdit: { ...sessao }, cardioTipo: "Bike" },
+    { cardio: [{ ...sessao }] });
+  assert.equal(a.inputs("#cd")[0].value, "2026-11-29",
+    "editar uma sessão antiga não pode trazer a data de hoje por baixo");
+});
+
+test("cardio: mudar a data na edição move o registro, sem duplicar", async () => {
+  const sessao = { _id: "2026-11-29_Bike_zzz", data: "2026-11-29", semana: 1,
+    tipo: "Bike", min: 30, ts: 1 };
+  const a = await abaCardio({ cardioEdit: { ...sessao }, cardioTipo: "Bike" },
+    { cardio: [{ ...sessao }] });
+  a.inputs("#cd")[0].value = HOJE;
+  await a.clica("#cs");
+  const g = a.gravado("cardio");
+  assert.equal(g["2026-11-29_Bike_zzz"], undefined, "o registro antigo tem que sumir");
+  const novos = Object.values(g);
+  assert.equal(novos.length, 1, "exatamente um registro, não dois");
+  assert.equal(novos[0].data, HOJE);
+  assert.equal(novos[0].semana, puro(a.semana(HOJE)), "a semana acompanha a data");
+});
+
+test("cardio: a tira escolhe o dia, inclusive em branco", async () => {
+  const a = await abaCardio({}, { cardio: [
+    { data: "2026-12-07", semana: 2, tipo: "Bike", min: 41 }] }, NA_SEMANA_2);
+  const hoje = puro(a.hoje()), h = a.viewHtml;
+  const passados = puro(a.diasDaSemana(2)).filter((x) => x <= hoje);
+  assert.ok(passados.length >= 3, "o fixture precisa de mais de um dia passado");
+  passados.forEach((x) => assert.match(h, new RegExp(`data-abre="${x}"`),
+    `${x} precisa escolher a data, com ou sem registro`));
+  assert.doesNotMatch(h, /data-abre="2026-12-13"/, "dia futuro da semana não abre");
+  const branco = passados.find((x) => x !== "2026-12-07");
+  await a.clicaNa(`[data-abre="${branco}"]`);
+  assert.equal(a.inputs("#cd")[0].value, branco, "tocar no dia escreve a data no formulário");
+});
+
+test("cardio: escolher o dia não apaga os minutos já digitados", async () => {
+  const a = await abaCardio({}, {}, NA_SEMANA_2);
+  a.inputs("#cm")[0].value = "50";
+  const dia = puro(a.diasDaSemana(2))[0];
+  await a.clicaNa(`[data-abre="${dia}"]`);
+  assert.equal(a.inputs("#cm")[0].value, "50", "a tira não pode re-renderizar o formulário");
 });

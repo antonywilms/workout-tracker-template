@@ -1329,7 +1329,12 @@ async function viewCardio(){
   let h=`<div class="card${ed?" bm":""}">
     <div class="hint" style="margin:0 0 9px">${ed
       ? `<b>Editando a sessão de ${fmtD(ed.data)}</b> — altere e salve, ou cancele.`
-      : `Registrar sessão · ${fmtD(hoje())}`}</div>
+      : "Registrar sessão"}</div>
+    ${/* A data é um campo, não `hoje()` fixo: pedalar e só lembrar de
+          registrar no dia seguinte é rotina. Na edição ela abre no dia da
+          sessão, e mudá-la move o registro, porque a data está no id. */""}
+    <div class="fld" style="margin-bottom:11px"><label for="cd">Dia da sessão</label>
+      <input id="cd" type="date" value="${ed?esc(ed.data):hoje()}" max="${hoje()}"></div>
     <div class="chips" id="tp">${["Bike","Tênis","Outro"].map(t=>
       `<button class="chip" data-t="${t}" aria-pressed="${t===cardioTipo}"${
         t===cardioTipo?` style="background:${COR_TIPO[t]};border-color:${COR_TIPO[t]}"`:""}>${esc(t)}</button>`).join("")}</div>
@@ -1348,12 +1353,14 @@ async function viewCardio(){
     ${ed?'<div class="sp"></div><button class="btn sec sm" id="cCancel">Cancelar edição</button>':""}
   </div>`;
 
+  /* Todo dia passado da semana escolhe a data do formulário, como no peso. */
   const cels={};
+  diasDaSemana(sv).forEach(dia=>{if(dia<=hoje())cels[dia]={click:dia}});
   naSem.forEach(c=>{
-    const e=cels[c.data]||(cels[c.data]={min:0,tipo:c.tipo});
-    e.min+=c.min||0;
+    const e=cels[c.data]||(cels[c.data]={});
+    e.min=(e.min||0)+(c.min||0);e.tipo=e.tipo||c.tipo;
     e.txt=String(e.min);e.cor=COR_TIPO[e.tipo]||COR_TIPO.Outro;
-    e.sub="min"});
+    e.sub="min";if(c.data<=hoje())e.click=c.data});
 
   h+=seletorSemana(sv)+`<div class="card">${tiraSemana(sv,cels)}
     <div class="sp"></div><div class="ringbox">
@@ -1414,6 +1421,10 @@ async function viewCardio(){
     const n=$("#cn");if(n)n.style.display=cardioTipo==="Outro"?"block":"none"});
   view.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{
     const el=$("#cm");if(el){el.value=b.dataset.min;el.focus()}});
+  /* Tocar num dia da tira escolhe a data do formulário. Sem `render()`: ele
+     apagaria os minutos e o tipo já escolhidos. */
+  view.querySelectorAll("[data-abre]").forEach(b=>b.onclick=()=>{
+    const el=$("#cd");if(el){el.value=b.dataset.abre;el.focus()}});
   view.querySelectorAll("[data-ced]").forEach(b=>b.onclick=()=>{
     const alvo=cd.find(c=>idDoc("cardio",c)===b.dataset.ced);
     if(!alvo)return toast("Sessão não encontrada");
@@ -1437,19 +1448,23 @@ async function viewCardio(){
        que a cor e a agregação usam. */
     const nome=cardioTipo==="Outro"?($("#cn").value||"").trim():"";
     if(cardioTipo==="Outro"&&!nome)return toast("Escreva qual exercício foi");
+    const dia=($("#cd")&&$("#cd").value)||hoje();
+    if(dia>hoje())return toast("Não dá para registrar um dia que ainda não chegou");
     $("#cs").disabled=true;
     if(cardioEdit){
-      /* trocar o tipo muda o id pela convenção: apaga o antigo e grava o novo */
+      /* o id carrega data e tipo: mudar qualquer um dos dois muda o id, então
+         grava o novo e apaga o antigo */
       const antigo=cardioEdit._id;
-      const novo=cardioEdit.tipo===cardioTipo?antigo
-        :cardioEdit.data+"_"+cardioTipo+"_"+Date.now().toString(36);
-      await salvar("cardio",novo,{data:cardioEdit.data,semana:cardioEdit.semana||semana(cardioEdit.data),
+      const novo=(cardioEdit.tipo===cardioTipo&&cardioEdit.data===dia)?antigo
+        :dia+"_"+cardioTipo+"_"+Date.now().toString(36);
+      await salvar("cardio",novo,{data:dia,semana:semana(dia),
         tipo:cardioTipo,min:Math.round(m),ts:cardioEdit.ts||Date.now(),...(nome?{nome}:{})});
       if(novo!==antigo)await remover("cardio",antigo);
       cardioEdit=null;invalida("cardio");toast("Sessão atualizada");return render()}
-    await salvar("cardio",hoje()+"_"+cardioTipo+"_"+Date.now().toString(36),
-      {data:hoje(),semana:s,tipo:cardioTipo,min:Math.round(m),ts:Date.now(),...(nome?{nome}:{})});
-    invalida("cardio");toast("Cardio salvo");render()}}
+    await salvar("cardio",dia+"_"+cardioTipo+"_"+Date.now().toString(36),
+      {data:dia,semana:semana(dia),tipo:cardioTipo,min:Math.round(m),ts:Date.now(),...(nome?{nome}:{})});
+    invalida("cardio");
+    toast(dia===hoje()?"Cardio salvo":"Cardio de "+fmtD(dia)+" salvo");render()}}
 
 /* ---------- propagação da série 1 (pura, testável) ----------
    Um campo segue a série 1 enquanto estiver vazio, herdado da sessão
